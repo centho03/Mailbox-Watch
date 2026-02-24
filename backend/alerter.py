@@ -74,7 +74,7 @@ class Alerter:
                 logger.info(f"Group '{group.name}' status changed: {previous_status} -> {current_status}")
 
             if current_status == "ALERTING":
-                if self.should_send_alert(last_alert_sent_at, group.alert_cooldown_minutes):
+                if self.should_send_alert(last_alert_sent_at, last_seen_at):
                     elapsed_str = self._format_elapsed(last_seen_at)
                     try:
                         self.send_alert_email(self.app_config, group.name, elapsed_str)
@@ -108,11 +108,14 @@ class Alerter:
         else:
             return "ALERTING"
 
-    def should_send_alert(self, last_alert_sent_at: Optional[datetime], cooldown_minutes: int) -> bool:
+    def should_send_alert(self, last_alert_sent_at: Optional[datetime], last_seen_at: Optional[datetime]) -> bool:
         if last_alert_sent_at is None:
             return True
-        elapsed = datetime.utcnow() - last_alert_sent_at
-        return elapsed > timedelta(minutes=cooldown_minutes)
+        if last_seen_at is None:
+            return False
+        
+        # Only send if the last alert was before we last saw a matching email
+        return last_alert_sent_at < last_seen_at
 
     def _format_elapsed(self, dt: Optional[datetime]) -> str:
         if dt is None:
