@@ -1,16 +1,32 @@
-version: "3.8"
-
 services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.example
+    volumes:
+      - mailbox_data:/app/data
+    depends_on:
+      - mailpit
+      - greenmail
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.18
+    ports:
+      - "8025:8025"   # Web UI
+      - "1025:1025"   # SMTP
+    restart: unless-stopped
+
   greenmail:
     image: greenmail/standalone:2.0.1
     ports:
-      - "3143:3143"
-      - "3025:3025"
+      - "3143:3143"   # IMAP
+      - "3025:3025"   # SMTP
     environment:
       - GREENMAIL_OPTS=-Dgreenmail.setup.test.imap -Dgreenmail.users=monitor:secret@localhost
+    restart: unless-stopped
 
-  mailpit:
-    image: axllent/mailpit
-    ports:
-      - "1025:1025"
-      - "8025:8025"
+volumes:
+  mailbox_data:
