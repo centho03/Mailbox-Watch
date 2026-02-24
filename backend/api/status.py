@@ -1,0 +1,94 @@
+from fastapi import APIRouter, Request
+from fastapi.responses import StreamingResponse
+import asyncio
+import json
+from datetime import datetime
+
+router = APIRouter()
+
+@router.get("/api/status")
+async def get_status(request: Request):
+    store = request.app.state.store
+    app_config = request.app.state.config
+    
+    statuses = await store.get_all_status()
+    # Enhance with config data
+    enhanced = []
+    
+    config_groups = {g.name: g for g in app_config.keyword_groups}
+    
+    for row in statuses:
+        name = row["group_name"]
+        group_cfg = config_groups.get(name)
+        if not group_cfg:
+            continue
+            
+        last_seen = row.get("last_seen_at")
+        elapsed_mins = 0
+        if last_seen:
+            last_seen_dt = datetime.fromisoformat(last_seen)
+            elapsed = datetime.utcnow() - last_seen_dt
+            elapsed_mins = int(elapsed.total_seconds() / 60)
+            
+        enhanced.append({
+            "group_name": name,
+            "status": row["status"],
+            "last_seen_at": last_seen,
+            "last_checked_at": row.get("last_checked_at"),
+            "interval_minutes": group_cfg.interval_minutes,
+            "elapsed_minutes": elapsed_mins
+        })
+    return enhanced
+
+@router.get("/api/health")
+async def get_health(request: Request):
+    store = request.app.state.store
+    startup = await store.get_health("startup_time")
+    
+    # Just a simple health response
+    return {
+        "status": "ok",
+        "startup_time": startup
+    }
+
+@router.get("/api/stream")
+async def status_stream(request: Request):
+    store = request.app.state.store
+    app_config = request.app.state.config
+
+    async def event_generator():
+        while True:
+            statuses = await store.get_all_status()
+            enhanced = []
+            
+            config_groups = {g.name: g for g in app_config.keyword_groups}
+            
+            for row in statuses:
+                name = row["group_name"]
+                group_cfg = config_groups.get(name)
+                if not group_cfg:
+                    continue
+                    
+                last_seen = row.get("last_seen_at")
+                elapsed_mins = 0
+                if last_seen:
+                    try:
+                        last_seen_dt = datetime.fromisoformat(last_seen)
+                        elapsed = datetime.utcnow() - last_seen_dt
+                        elapsed_mins = int(elapsed.total_seconds() / 60)
+                    except:
+                        pass
+                
+                enhanced.append({
+                    "group_name": name,
+                    "status": row["status"],
+                    "last_seen_at": last_seen,
+                    "last_checked_at": row.get("last_checked_at"),
+                    "interval_minutes": group_cfg.interval_minutes,
+                    "elapsed_minutes": elapsed_mins
+                })
+
+            yield f"data: {json.dumps(enhanced)}\n\n"
+            await asyncio.sleep(5)
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
