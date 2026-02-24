@@ -137,10 +137,7 @@ class Alerter:
         """
         msg.attach(MIMEText(html, "html"))
 
-        # In testing we will try 'localhost' if 'mailpit' is missing
         host = cfg.alerting.smtp_host
-        if host == "mailpit":
-            host = "localhost" # Map for running outside docker
 
         with smtplib.SMTP(host, cfg.alerting.smtp_port) as server:
             server.sendmail(cfg.alerting.from_addr, cfg.alerting.to_addrs, msg.as_string())

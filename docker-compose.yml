@@ -25,7 +25,7 @@ services:
       - "3143:3143"   # IMAP
       - "3025:3025"   # SMTP
     environment:
-      - GREENMAIL_OPTS=-Dgreenmail.setup.test.imap -Dgreenmail.users=monitor:secret@localhost
+      - GREENMAIL_OPTS=-Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users=monitor:secret@localhost
     restart: unless-stopped
 
 volumes:

@@ -42,9 +42,6 @@ class IMAPPoller:
         """Use imapclient.IMAPClient to connect and login"""
         loop = asyncio.get_event_loop()
         host = self.mailbox_cfg.host
-        # For testing, overriding host to localhost if it's "greenmail" but not in container
-        if host == "greenmail":
-            host = "localhost"
         
         def blocking_connect():
             client = IMAPClient(host, port=self.mailbox_cfg.port, ssl=self.mailbox_cfg.tls)

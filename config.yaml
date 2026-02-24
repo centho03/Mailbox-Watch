@@ -3,7 +3,7 @@ mailboxes:
     host: greenmail     # Docker service name
     port: 3143
     tls: false
-    username: monitor@localhost
+    username: monitor
     password_env: IMAP_PASSWORD   # reads from .env
 
 keyword_groups:
