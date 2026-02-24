@@ -1,0 +1,27 @@
+mailboxes:
+  - id: main
+    host: greenmail     # Docker service name
+    port: 3143
+    tls: false
+    username: monitor@localhost
+    password_env: IMAP_PASSWORD   # reads from .env
+
+keyword_groups:
+  - name: "Monthly Sales Report"
+    mailbox_id: main
+    sender_filter: "reports@erp.internal"
+    keywords:
+      - "sales report"
+      - "monthly revenue"
+    matching_mode: hybrid     # keyword | hybrid (keyword+LLM)
+    interval_minutes: 5       # use small values for demo!
+    alert_cooldown_minutes: 3
+
+alerting:
+  smtp_host: mailpit           # Docker service name
+  smtp_port: 1025
+  from_addr: alerts@mailbox-watch
+  to_addrs:
+    - ops@company.com
+
+polling_interval_seconds: 30
