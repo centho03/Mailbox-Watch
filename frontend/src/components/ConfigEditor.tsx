@@ -146,6 +146,17 @@ export default function ConfigEditor() {
             </div>
 
             <div className="p-6 space-y-8 overflow-auto max-h-[800px]">
+                {/* Guidelines Banner */}
+                <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-md shadow-sm">
+                    <h3 className="text-md font-bold text-blue-800 mb-2">How to use the Configuration Editor</h3>
+                    <ul className="list-disc list-inside text-sm text-blue-900 space-y-1">
+                        <li><strong>Global Constants:</strong> Sets the base frequency at which monitored mailboxes are actively checked.</li>
+                        <li><strong>Keyword Groups:</strong> Define what emails to look for. Set a target <em>Interval (Deadline)</em> date and time; if the email isn't seen by that deadline, an alert is triggered.</li>
+                        <li><strong>Alert Settings:</strong> Configure the SMTP server used to send out notification warnings, and who they go to.</li>
+                        <li><strong>Mailboxes:</strong> Add IMAP credentials to connect to external inboxes. Passwords left as <code>***</code> will remain unchanged.</li>
+                    </ul>
+                </div>
+
                 {/* Global Settings */}
                 <section>
                     <h3 className="text-md font-bold text-gray-700 border-b pb-2 mb-4">Global Constants</h3>
@@ -175,8 +186,7 @@ export default function ConfigEditor() {
                                     sender_filter: "",
                                     keywords: [],
                                     matching_mode: "hybrid",
-                                    interval_minutes: 5,
-                                    alert_cooldown_minutes: 3
+                                    interval_minutes: 5
                                 });
                                 setConfig({ ...config, keyword_groups: newGroups });
                             }}
@@ -227,33 +237,22 @@ export default function ConfigEditor() {
                                             }}
                                         />
                                     </div>
-                                    <div className="grid grid-cols-2 gap-2">
-                                        <div>
-                                            <label className="block text-sm font-medium text-gray-600 mb-1">Interval (Mins)</label>
-                                            <input
-                                                type="number"
-                                                className="w-full border-gray-300 rounded p-2 border focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                                                value={group.interval_minutes}
-                                                onChange={(e) => {
-                                                    const newGroups = [...config.keyword_groups];
-                                                    newGroups[i].interval_minutes = parseInt(e.target.value);
-                                                    setConfig({ ...config, keyword_groups: newGroups });
-                                                }}
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm font-medium text-gray-600 mb-1">Alert Cooldown</label>
-                                            <input
-                                                type="number"
-                                                className="w-full border-gray-300 rounded p-2 border focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                                                value={group.alert_cooldown_minutes}
-                                                onChange={(e) => {
-                                                    const newGroups = [...config.keyword_groups];
-                                                    newGroups[i].alert_cooldown_minutes = parseInt(e.target.value);
-                                                    setConfig({ ...config, keyword_groups: newGroups });
-                                                }}
-                                            />
-                                        </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-600 mb-1">Interval (Deadline)</label>
+                                        <input
+                                            type="datetime-local"
+                                            className="w-full border-gray-300 rounded p-2 border focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                                            value={new Date(Date.now() + (group.interval_minutes || 0) * 60000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
+                                            onChange={(e) => {
+                                                const selectedDt = new Date(e.target.value).getTime();
+                                                const now = Date.now();
+                                                let diff = Math.floor((selectedDt - now) / 60000);
+                                                if (diff < 1) diff = 1;
+                                                const newGroups = [...config.keyword_groups];
+                                                newGroups[i].interval_minutes = diff;
+                                                setConfig({ ...config, keyword_groups: newGroups });
+                                            }}
+                                        />
                                     </div>
                                 </div>
 

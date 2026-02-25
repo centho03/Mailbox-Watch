@@ -15,7 +15,6 @@ keyword_groups:
       - "monthly revenue"
     matching_mode: hybrid     # keyword | hybrid (keyword+LLM)
     interval_minutes: 5       # use small values for demo!
-    alert_cooldown_minutes: 3
 
 alerting:
   smtp_host: mailpit           # Docker service name

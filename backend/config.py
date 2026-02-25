@@ -25,7 +25,6 @@ class KeywordGroupConfig(BaseModel):
     keywords: List[str]
     matching_mode: str
     interval_minutes: int
-    alert_cooldown_minutes: int
 
 class AlertingConfig(BaseModel):
     smtp_host: str

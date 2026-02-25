@@ -54,14 +54,14 @@ async def get_health(request: Request):
 @router.get("/api/stream")
 async def status_stream(request: Request):
     store = request.app.state.store
-    app_config = request.app.state.config
-
     async def event_generator():
         while True:
+            # Fetch latest config from app state each tick, in case of hot-reload!
+            current_config = request.app.state.config
             statuses = await store.get_all_status()
             enhanced = []
             
-            config_groups = {g.name: g for g in app_config.keyword_groups}
+            config_groups = {g.name: g for g in current_config.keyword_groups}
             
             for row in statuses:
                 name = row["group_name"]

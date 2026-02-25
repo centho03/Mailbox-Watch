@@ -17,7 +17,6 @@ async def main():
     # Modify config for fast testing
     group = app_config.keyword_groups[0]
     group.interval_minutes = 1 # 1 minute window
-    group.alert_cooldown_minutes = 1
 
     alerter = Alerter(app_config, store)
     
