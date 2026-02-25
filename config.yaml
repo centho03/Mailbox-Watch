@@ -1,0 +1,37 @@
+mailboxes:
+  - id: main
+    host: greenmail        # Docker service name (use localhost for local testing)
+    port: 3143
+    tls: false
+    username: monitor
+    password_env: IMAP_PASSWORD   # reads value from .env
+
+keyword_groups:
+  - name: "Monthly Sales Report"
+    mailbox_id: main
+    sender_filter: "reports@erp.internal"
+    keywords:
+      - "sales report"
+      - "monthly revenue"
+    matching_mode: hybrid          # keyword | hybrid (keyword+LLM)
+    interval_minutes: 5            # small value for demo; use 60 for production
+    alert_cooldown_minutes: 30     # re-alert at most once every 30 min while still overdue
+
+  - name: "Daily Backup Confirmation"
+    mailbox_id: main
+    sender_filter: "backup@systems.internal"
+    keywords:
+      - "backup completed"
+      - "backup successful"
+    matching_mode: keyword
+    interval_minutes: 3
+    alert_cooldown_minutes: 30     # re-alert at most once every 30 min while still overdue
+
+alerting:
+  smtp_host: mailpit              # Docker service name (use localhost for local testing)
+  smtp_port: 1025
+  from_addr: alerts@mailbox-watch
+  to_addrs:
+    - ops@company.com
+
+polling_interval_seconds: 30

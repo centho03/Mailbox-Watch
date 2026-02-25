@@ -1,0 +1,27 @@
+# Python
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Data & secrets
+data/
+*.db
+*.db-shm
+*.db-wal
+.env
+
+# Test files
+test_*.py
+send_test_email.py
+
+# Dev / editor
+.git/
+.vscode/
+*.md
+Diagram/
