@@ -9,8 +9,8 @@ export default function HealthPanel({ groups }: HealthPanelProps) {
     const lastCheck = groups[0]?.last_checked_at ? new Date(groups[0].last_checked_at) : null;
 
     return (
-        <div className="bg-white rounded border border-gray-200 shadow-sm p-4 flex items-center justify-between mb-6">
-            <div className="flex items-center space-x-2">
+        <div className="bg-white/40 backdrop-blur-xl border border-white/50 shadow-lg rounded-2xl p-5 flex items-center justify-between mx-4 sm:mx-0 mb-6 transition-all duration-300 hover:bg-white/50">
+            <div className="flex items-center space-x-3">
                 <div
                     className={`h-3 w-3 rounded-full ${activeAlerts > 0 ? "bg-red-500 animate-pulse" : "bg-green-500"
                         }`}

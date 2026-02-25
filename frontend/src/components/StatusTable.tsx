@@ -12,13 +12,13 @@ interface StatusTableProps {
 
 export default function StatusTable({ groups }: StatusTableProps) {
     return (
-        <div className="bg-white rounded border border-gray-200 shadow-sm overflow-hidden mb-8">
-            <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
+        <div className="bg-white/40 backdrop-blur-xl border border-white/50 shadow-lg rounded-2xl overflow-hidden mb-8 transition-all duration-300 hover:shadow-xl">
+            <div className="px-6 py-4 border-b border-white/30 bg-white/20">
                 <h2 className="text-lg font-semibold text-gray-800">Mailbox Status Overview</h2>
             </div>
             <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm whitespace-nowrap">
-                    <thead className="bg-gray-50/50 uppercase text-gray-500 border-b border-gray-200">
+                    <thead className="bg-white/30 backdrop-blur-md uppercase text-gray-600 border-b border-white/40">
                         <tr>
                             <th className="px-6 py-3 font-medium">Keyword Group</th>
                             <th className="px-6 py-3 font-medium">Status</th>
@@ -27,17 +27,17 @@ export default function StatusTable({ groups }: StatusTableProps) {
                             <th className="px-6 py-3 font-medium text-center">Elapsed</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-200">
+                    <tbody className="divide-y divide-white/20">
                         {groups.length === 0 ? (
                             <tr>
-                                <td colSpan={5} className="px-6 py-12 text-center text-gray-500 italic">
+                                <td colSpan={5} className="px-6 py-12 text-center text-gray-600 italic">
                                     Fetching statuses from backend...
                                 </td>
                             </tr>
                         ) : (
                             groups.map((g) => (
-                                <tr key={g.group_name} className="hover:bg-gray-50 transition-colors">
-                                    <td className="px-6 py-4 font-medium text-gray-900">
+                                <tr key={g.group_name} className="hover:bg-white/40 transition-colors">
+                                    <td className="px-6 py-4 font-semibold text-gray-800">
                                         {g.group_name}
                                     </td>
                                     <td className="px-6 py-4">
