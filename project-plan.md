@@ -1,6 +1,7 @@
+<!-- markdownlint-disable MD013 -->
 # 🗂️ Mailbox Watch — Complete Project Plan
 
-> **Challenge:** Build a configurable mailbox-monitoring service that ensures critical emails arrive within expected time windows, with real-time dashboard and alerting.  
+> **Challenge:** Build a configurable mailbox-monitoring service that ensures critical emails arrive within expected time windows, with real-time dashboard and alerting.
 > **Solo developer · Beginner-friendly · Estimated total time: ~18 hours**
 
 ---
@@ -33,14 +34,14 @@
 
 ### What It Does
 
-| Feature | Description |
-|---|---|
-| Inbox monitoring | Connects to mailboxes via IMAP and polls for new messages |
-| Keyword matching | Three-tier pipeline: Sender filter → Regex → LLM |
-| SLA tracking | Tracks last-seen timestamp per keyword group; raises alert if overdue |
-| Alert dispatch | Sends HTML email via SMTP when SLA window is exceeded |
-| Dashboard | Real-time React UI showing OK / Warning / Alert for each group |
-| Config management | YAML + `.env` driven; editable via the UI with hot reload |
+ | Feature | Description |  
+| --- | --- |
+ | Inbox monitoring | Connects to mailboxes via IMAP and polls for new messages |
+ | Keyword matching | Three-tier pipeline: Sender filter → Regex → LLM |
+ | SLA tracking | Tracks last-seen timestamp per keyword group; raises alert if overdue |
+ | Alert dispatch | Sends HTML email via SMTP when SLA window is exceeded |
+ | Dashboard | Real-time React UI showing OK / Warning / Alert for each group |
+ | Config management | YAML + `.env` driven; editable via the UI with hot reload |
 
 ### Core Requirements Checklist
 
@@ -57,7 +58,7 @@
 
 ## 2. Technical Stack
 
-```
+``` bash
 Backend        Python 3.11+
 Web framework  FastAPI (async)
 IMAP client    imapclient
@@ -74,25 +75,25 @@ Containers     Docker + Docker Compose
 
 ### Dependency Versions
 
-| Package | Version | Purpose |
-|---|---|---|
-| `fastapi` | `^0.111` | REST + SSE API |
-| `uvicorn[standard]` | `^0.29` | ASGI server |
-| `imapclient` | `^3.0` | IMAP connection + UID tracking |
-| `pydantic` | `^2.7` | Config validation |
-| `pyyaml` | `^6.0` | YAML config loading |
-| `python-dotenv` | `^1.0` | .env secret injection |
-| `aiosqlite` | `^0.20` | Async SQLite wrapper |
-| `openai` | `^1.30` | GPT-4o-mini calls (optional) |
-| `react` | `^18` | Frontend framework |
-| `typescript` | `^5` | Type safety |
-| `tailwindcss` | `^3` | Utility CSS styling |
+ | Package | Version | Purpose |
+| --- | --- | --- |
+ | `fastapi` | `^0.111` | REST + SSE API |
+ | `uvicorn[standard]` | `^0.29` | ASGI server |
+ | `imapclient` | `^3.0` | IMAP connection + UID tracking |
+ | `pydantic` | `^2.7` | Config validation |
+ | `pyyaml` | `^6.0` | YAML config loading |
+ | `python-dotenv` | `^1.0` | .env secret injection |
+ | `aiosqlite` | `^0.20` | Async SQLite wrapper |
+ | `openai` | `^1.30` | GPT-4o-mini calls (optional) |
+ | `react` | `^18` | Frontend framework |
+ | `typescript` | `^5` | Type safety |
+ | `tailwindcss` | `^3` | Utility CSS styling |
 
 ---
 
 ## 3. High-Level Architecture
 
-```
+```bash
 ┌─────────────────────────────────────────────────────────────────────┐
 │                        Docker Compose Network                        │
 │                                                                      │
@@ -118,6 +119,7 @@ Containers     Docker + Docker Compose
 ```
 
 **Data flows:**
+
 1. **Greenmail → Poller:** IMAP4 connection; poller fetches unseen messages every N seconds
 2. **Poller → Matcher:** Each message goes through the 3-tier matching pipeline
 3. **Matcher → SQLite:** Matched emails update `last_seen_at` in `keyword_state` table
@@ -219,7 +221,7 @@ erDiagram
 
 ## 5. Project File Structure
 
-```
+```bash
 mailbox-watch/
 │
 ├── 📄 config.yaml              ← Main config: mailboxes, keyword groups, alerting
@@ -264,19 +266,19 @@ mailbox-watch/
 
 ### File Responsibilities (Quick Reference)
 
-| File | What you build here | When you touch it |
-|---|---|---|
-| `config.yaml` | All operator settings | M1, then whenever adding groups |
-| `backend/config.py` | Pydantic models that validate YAML | M1 |
-| `backend/state.py` | DB init, read/write helpers | M1 |
-| `backend/poller.py` | IMAP loop, UID watermark | M2 |
-| `backend/matcher.py` | T1/T2/T3 pipeline | M3 |
-| `backend/alerter.py` | Status calc, alert send | M4 |
-| `backend/main.py` | Wire everything together | M5 |
-| `backend/api/*.py` | REST endpoints, SSE | M5 |
-| `frontend/src/...` | React UI components | M6 |
-| `Dockerfile` | Build/serve container | M7 |
-| `docker-compose.yml` | Service orchestration | M7 |
+ | File | What you build here | When you touch it |
+| --- | --- | --- |
+ | `config.yaml` | All operator settings | M1, then whenever adding groups |
+ | `backend/config.py` | Pydantic models that validate YAML | M1 |
+ | `backend/state.py` | DB init, read/write helpers | M1 |
+ | `backend/poller.py` | IMAP loop, UID watermark | M2 |
+ | `backend/matcher.py` | T1/T2/T3 pipeline | M3 |
+ | `backend/alerter.py` | Status calc, alert send | M4 |
+ | `backend/main.py` | Wire everything together | M5 |
+ | `backend/api/*.py` | REST endpoints, SSE | M5 |
+ | `frontend/src/...` | React UI components | M6 |
+ | `Dockerfile` | Build/serve container | M7 |
+ | `docker-compose.yml` | Service orchestration | M7 |
 
 ---
 
@@ -308,33 +310,35 @@ gantt
 
 ### Milestone Summary
 
-| # | Milestone | Est. Time | Key Output |
-|---|---|---|---|
-| 0 | Environment Setup | 1h | Working Python env + repo |
-| 1 | Config & Database | 2h | `config.py` + `state.py` |
-| 2 | IMAP Poller | 3h | `poller.py` fetching emails |
-| 3 | Matching Pipeline | 2h | `matcher.py` T1/T2/T3 |
-| 4 | Alerter & State Machine | 2h | `alerter.py` + alert emails |
-| 5 | FastAPI Backend & API | 2h | All REST + SSE endpoints |
-| 6 | React Frontend | 4h | Full live dashboard |
-| 7 | Docker Integration | 2h | `docker-compose up` works |
-| 8 | Testing & Demo Polish | 2h | End-to-end demo ready |
-| | **Total** | **~18h** | |
+ | # | Milestone | Est. Time | Key Output |
+| --- | --- | --- | --- |
+ | 0 | Environment Setup | 1h | Working Python env + repo |
+ | 1 | Config & Database | 2h | `config.py` + `state.py` |
+ | 2 | IMAP Poller | 3h | `poller.py` fetching emails |
+ | 3 | Matching Pipeline | 2h | `matcher.py` T1/T2/T3 |
+ | 4 | Alerter & State Machine | 2h | `alerter.py` + alert emails |
+ | 5 | FastAPI Backend & API | 2h | All REST + SSE endpoints |
+ | 6 | React Frontend | 4h | Full live dashboard |
+ | 7 | Docker Integration | 2h | `docker-compose up` works |
+ | 8 | Testing & Demo Polish | 2h | End-to-end demo ready |
+ | | **Total** | **~18h** | |
 
 ---
 
 ## Milestone 0 — Environment Setup (1 hour)
 
-### Goal
+### Milestone 0 Goal
+
 Have a working project skeleton: folder structure, Python virtual environment, Node.js, and all dependencies installable.
 
 ### Prerequisites
+
 - Python 3.11+ installed (`python3 --version`)
 - Node.js 20+ installed (`node --version`)
 - Docker + Docker Compose installed (`docker --version`)
 - A code editor (VS Code recommended)
 
-### Todo List
+### Milestone 0 Todo List
 
 - [ ] Create the project root directory
 - [ ] Initialize a git repository
@@ -347,9 +351,10 @@ Have a working project skeleton: folder structure, Python virtual environment, N
 - [ ] Create `.env.example` and `.gitignore`
 - [ ] Verify everything runs (hello world)
 
-### Step-by-Step Instructions
+### Milestone 0 Step-by-Step Instructions
 
 **1. Create folder structure:**
+
 ```bash
 mkdir -p mailbox-watch/backend/api
 mkdir -p mailbox-watch/frontend
@@ -359,6 +364,7 @@ git init
 ```
 
 **2. Create Python virtual environment:**
+
 ```bash
 python3 -m venv venv
 source venv/bin/activate        # Linux/Mac
@@ -366,7 +372,8 @@ source venv/bin/activate        # Linux/Mac
 ```
 
 **3. Create `requirements.txt`:**
-```
+
+```bash
 fastapi==0.111.0
 uvicorn[standard]==0.29.0
 imapclient==3.0.1
@@ -378,11 +385,13 @@ openai==1.30.0
 ```
 
 **4. Install Python dependencies:**
+
 ```bash
 pip install -r requirements.txt
 ```
 
 **5. Scaffold the React frontend:**
+
 ```bash
 cd frontend
 npm create vite@latest . -- --template react-ts
@@ -393,14 +402,16 @@ cd ..
 ```
 
 **6. Create `.env.example`:**
-```
+
+```bash
 IMAP_PASSWORD=secret
 OPENAI_API_KEY=sk-...
 LLM_ENABLED=false
 ```
 
 **7. Create `.gitignore`:**
-```
+
+```bash
 venv/
 __pycache__/
 *.pyc
@@ -410,19 +421,20 @@ frontend/node_modules/
 frontend/dist/
 ```
 
-### 💡 Tips
+### Milestone 0 💡 Tips
+>
 > **Tip:** Always activate your virtual environment before working on Python files. You'll know it's active when you see `(venv)` at the start of your terminal prompt.
-
 > **Tip:** After running `npm create vite`, the frontend scaffold will have example files. You don't need to delete them yet — just focus on the structure.
 
 ---
 
 ## Milestone 1 — Config & Database Layer (2 hours)
 
-### Goal
+### Milestone 1 Goal
+
 Build the foundation that every other module depends on: typed configuration loading from `config.yaml` and a SQLite database store.
 
-### Todo List
+### Milestone 1 Todo List
 
 - [ ] Write `config.yaml` with at least one mailbox and one keyword group
 - [ ] Build Pydantic models in `backend/config.py`
@@ -466,7 +478,7 @@ polling_interval_seconds: 30
 
 The file should define these classes (model names are important — they match YAML keys):
 
-```
+```text
 AppConfig
   └── mailboxes: list[MailboxConfig]
   └── keyword_groups: list[KeywordGroupConfig]
@@ -485,6 +497,7 @@ AlertingConfig
 ```
 
 **Key function to implement:**
+
 ```python
 def load_config(path="config.yaml") -> AppConfig:
     # 1. Load .env with python-dotenv
@@ -528,6 +541,7 @@ CREATE TABLE IF NOT EXISTS system_health (
 ```
 
 **Key functions to implement in `StateStore` class:**
+
 - `async def init_db()` — create tables, enable WAL mode
 - `async def get_keyword_state(group_name)` → dict
 - `async def upsert_keyword_state(group_name, **fields)` — insert or update
@@ -537,31 +551,32 @@ CREATE TABLE IF NOT EXISTS system_health (
 - `async def set_health(key, value)`
 - `async def get_health(key)` → str
 
-### 💡 Tips
+### Milestone 1 💡 Tips
 
 > **Tip (Pydantic):** Use `model_validator` to resolve `password_env`. Inside the validator, call `os.getenv(self.password_env)` to turn the env var name into the actual password, and store it as a new field called `password`.
-
+>
 > **Tip (SQLite WAL):** After opening the DB connection, run `PRAGMA journal_mode=WAL` and `PRAGMA synchronous=NORMAL`. This makes reads and writes not block each other, which matters when the poller writes while the API reads.
-
+>
 > **Tip (aiosqlite):** Use `async with aiosqlite.connect(DB_PATH) as db:` for each operation. Set `db.row_factory = aiosqlite.Row` to get dictionary-style access to row columns.
 
 ---
 
 ## Milestone 2 — IMAP Poller (3 hours)
 
-### Goal
+### Milestone 2 Goal
+
 Connect to a Greenmail IMAP server and continuously poll for new messages, tracking which UIDs have already been processed.
 
 ### How IMAP + UID Watermarking Works
 
-```
+```text
 First poll:  SEARCH UNSEEN → [101, 102, 103]  → process all → store max_uid = 103
 Second poll: SEARCH UID 104:* → [104, 105]    → process new → store max_uid = 105
 ```
 
 This way you never re-process the same email, even after a restart.
 
-### Todo List
+### Milestone 2 Todo List
 
 - [ ] Start Greenmail via `docker-compose up greenmail` and verify it's reachable
 - [ ] Read IMAP basics: connect, login, select folder, search, fetch
@@ -573,6 +588,7 @@ This way you never re-process the same email, even after a restart.
 ### Starting Greenmail for Testing
 
 Add this to `docker-compose.yml` first (see Milestone 7 for the full file):
+
 ```yaml
 greenmail:
   image: greenmail/standalone:2.0.1
@@ -584,6 +600,7 @@ greenmail:
 ```
 
 Then run:
+
 ```bash
 docker-compose up greenmail
 ```
@@ -615,6 +632,7 @@ class IMAPPoller:
 ```
 
 **IMAP connection snippet (imapclient):**
+
 ```python
 from imapclient import IMAPClient
 
@@ -633,6 +651,7 @@ messages = client.fetch(uids, ["RFC822"])
 ```
 
 **Exponential backoff implementation:**
+
 ```python
 async def _backoff(self):
     wait = min(2 ** self._fail_count, 300)  # max 5 minutes
@@ -641,26 +660,27 @@ async def _backoff(self):
     await asyncio.sleep(wait)
 ```
 
-### 💡 Tips
+### Milestone 2 💡 Tips
 
 > **Tip:** `imapclient` is synchronous. Wrap blocking calls with `asyncio.get_event_loop().run_in_executor(None, blocking_fn)` so they don't freeze the entire async event loop.
-
+>
 > **Tip:** The UID watermark (`last_uid`) must be stored in SQLite. Read it from `system_health` table with key `"last_uid_{mailbox_id}"` at startup. Update it after each successful poll.
-
+>
 > **Tip:** When searching with `UID 104:*`, if there are no messages ≥ 104, imapclient returns an empty list — not an error. Always handle the empty case.
-
+>
 > **Tip:** Greenmail's username format is `monitor@localhost`. The password is whatever you set in `GREENMAIL_OPTS`.
 
 ---
 
 ## Milestone 3 — Matching Pipeline (2 hours)
 
-### Goal
+### Milestone 3 Goal
+
 Process each fetched email through the three-tier matching pipeline.
 
 ### Pipeline Flow
 
-```
+```text
 Email arrives
     │
     ▼
@@ -675,7 +695,7 @@ Email arrives
     │ Low confidence → Discard
 ```
 
-### Todo List
+### Milestone 3 Todo List
 
 - [ ] Build `EmailMessage` dataclass to hold parsed email data
 - [ ] Implement Tier 1: sender domain comparison
@@ -684,9 +704,10 @@ Email arrives
 - [ ] Write `match(email, group)` function that runs T1→T2→T3
 - [ ] Handle multi-part emails and encoded headers correctly
 
-### `backend/matcher.py` — Key Logic
+### `backend/matcher.py` — Milestone 3 Key Logic
 
 **Parsing an RFC822 email message:**
+
 ```python
 import email
 from email.header import decode_header
@@ -717,12 +738,14 @@ def parse_message(raw_bytes) -> dict:
 ```
 
 **Tier 1 — Sender Filter:**
+
 ```python
 def tier1_sender_match(sender: str, sender_filter: str) -> bool:
     return sender_filter.lower() in sender.lower()
 ```
 
 **Tier 2 — Regex Match:**
+
 ```python
 import re
 
@@ -732,6 +755,7 @@ def tier2_regex_match(text: str, keywords: list[str]) -> bool:
 ```
 
 **Tier 3 — LLM Match:**
+
 ```python
 from openai import AsyncOpenAI
 
@@ -747,24 +771,25 @@ async def tier3_llm_match(subject: str, body: str, group_name: str) -> bool:
     return "YES" in response.choices[0].message.content.upper()
 ```
 
-### 💡 Tips
+### Milestone 3 💡 Tips
 
 > **Tip:** For the demo, set `matching_mode: keyword` (Tier 2 only) — it's faster and has no API cost. Only enable LLM mode if you want to show the Tier 3 feature explicitly.
-
+>
 > **Tip:** Email subjects are often encoded (e.g., `=?UTF-8?B?U2FsZXM=?=`). Always use `decode_header` and then decode bytes. Failing to do this will make all regex matches fail on non-ASCII characters.
-
+>
 > **Tip:** Test Tier 2 in isolation with Python's `re` module in a REPL before plugging it into the poller. It's much faster to iterate.
 
 ---
 
 ## Milestone 4 — Alerter & State Machine (2 hours)
 
-### Goal
+### Milestone 4 Goal
+
 After each matching check, compute the current status (OK / Warning / Alerting) for each keyword group and send alert emails when needed.
 
 ### Status Computation Rules
 
-```
+```text
 elapsed = now - last_seen_at
 ratio   = elapsed / interval_minutes
 
@@ -774,7 +799,7 @@ ratio >= 1.00  →  Status: ALERTING (red)
   + cooldown check before sending email
 ```
 
-### Todo List
+### Milestone 4 Todo List
 
 - [ ] Write `compute_status(group, last_seen_at)` function
 - [ ] Implement cooldown check using `last_alert_sent_at`
@@ -783,9 +808,10 @@ ratio >= 1.00  →  Status: ALERTING (red)
 - [ ] Wire alerter into the poller's main loop — called after every poll
 - [ ] Test by setting `interval_minutes: 1` and waiting
 
-### `backend/alerter.py` — Key Logic
+### `backend/alerter.py` — Milestone 4 Key Logic
 
 **Status computation:**
+
 ```python
 from datetime import datetime, timedelta
 
@@ -803,6 +829,7 @@ def compute_status(interval_minutes: int, last_seen_at: datetime | None) -> str:
 ```
 
 **Cooldown check:**
+
 ```python
 def should_send_alert(last_alert_sent_at: datetime | None, cooldown_minutes: int) -> bool:
     if last_alert_sent_at is None:
@@ -812,6 +839,7 @@ def should_send_alert(last_alert_sent_at: datetime | None, cooldown_minutes: int
 ```
 
 **Sending an alert email:**
+
 ```python
 import smtplib
 from email.mime.multipart import MIMEMultipart
@@ -837,33 +865,34 @@ def send_alert_email(cfg, group_name: str, elapsed_str: str):
         server.sendmail(cfg.alerting.from_addr, cfg.alerting.to_addrs, msg.as_string())
 ```
 
-### 💡 Tips
+### Milestone 4 💡 Tips
 
 > **Tip:** Use `datetime.utcnow()` consistently everywhere. Mixing UTC and local time will cause timing bugs that are very hard to debug.
-
+>
 > **Tip:** For the initial state (first run, no email ever seen): decide upfront whether to start the timer from "first poll time" or to immediately alert. The safest default is to treat `last_seen_at = None` as "never received" and alert after one full interval.
-
+>
 > **Tip:** Mailpit catches all outgoing SMTP without any configuration on your side — just point `smtp_host` to the Mailpit container name and `smtp_port` to 1025. Open `localhost:8025` to see caught emails.
 
 ---
 
 ## Milestone 5 — FastAPI Backend & API (2 hours)
 
-### Goal
+### Milestone 5 Goal
+
 Expose all backend functionality through a clean REST API, plus a Server-Sent Events stream for real-time dashboard updates.
 
 ### API Endpoints
 
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/status` | All keyword groups with current status |
-| GET | `/api/health` | System health: last check time, active alerts |
-| GET | `/api/alerts` | Recent alert history (last 50) |
-| GET | `/api/config` | Current config (redacted passwords) |
-| PUT | `/api/config` | Update config + trigger hot reload |
-| GET | `/api/stream` | SSE stream — pushes status JSON every 5s |
+ | Method | Path | Description |
+| --- | --- | --- |
+ | GET | `/api/status` | All keyword groups with current status |
+ | GET | `/api/health` | System health: last check time, active alerts |
+ | GET | `/api/alerts` | Recent alert history (last 50) |
+ | GET | `/api/config` | Current config (redacted passwords) |
+ | PUT | `/api/config` | Update config + trigger hot reload |
+ | GET | `/api/stream` | SSE stream — pushes status JSON every 5s |
 
-### Todo List
+### Milestone 5 Todo List
 
 - [ ] Create `backend/main.py` with FastAPI app and lifespan
 - [ ] Write startup logic: init DB, start poller tasks
@@ -936,26 +965,27 @@ async def status_stream():
 ]
 ```
 
-### 💡 Tips
+### Milestone 5 💡 Tips
 
 > **Tip:** During development, run the backend directly (not in Docker) with `uvicorn backend.main:app --reload`. The `--reload` flag auto-restarts on code changes.
-
+>
 > **Tip:** Add CORS middleware with `allow_origins=["http://localhost:5173"]` (Vite's default port) so the React dev server can call the API.
-
+>
 > **Tip:** SSE requires the response headers `Content-Type: text/event-stream` and `Cache-Control: no-cache`. FastAPI's `StreamingResponse` handles this when you set `media_type="text/event-stream"`.
-
+>
 > **Tip:** For config hot reload, store the config in a module-level variable. The hot reload endpoint replaces it and calls `poller.reload_config(new_config)`.
 
 ---
 
 ## Milestone 6 — React Frontend (4 hours)
 
-### Goal
+### Milestone 6 Goal
+
 Build the real-time dashboard: a table of keyword group statuses, a health panel, alert history log, and an optional config editor.
 
 ### Component Map
 
-```
+```text
 App.tsx
 ├── HealthPanel.tsx          ← top bar: "Last check 10s ago · 2 active alerts"
 ├── StatusTable.tsx          ← main table of all keyword groups
@@ -964,7 +994,7 @@ App.tsx
 └── ConfigEditor.tsx         ← accordion/modal with editable config form
 ```
 
-### Todo List
+### Milestone 6 Todo List
 
 - [ ] Configure Tailwind CSS (edit `tailwind.config.js`)
 - [ ] Build `useStatusStream` hook (SSE connection)
@@ -1017,14 +1047,14 @@ const badgeColor = {
 
 ### `StatusTable.tsx` — Column Structure
 
-| Column | Content |
-|---|---|
-| Keyword Group | `group.group_name` |
-| Status | Colored badge: OK / Warning / Alert |
-| Last Email | Formatted `last_seen_at` or "Never" |
-| Expected Every | `interval_minutes` min |
-| Elapsed | `elapsed_minutes` min |
-| Last Checked | Formatted `last_checked_at` |
+ | Column | Content |
+| --- | --- |
+ | Keyword Group | `group.group_name` |
+ | Status | Colored badge: OK / Warning / Alert |
+ | Last Email | Formatted `last_seen_at` or "Never" |
+ | Expected Every | `interval_minutes` min |
+ | Elapsed | `elapsed_minutes` min |
+ | Last Checked | Formatted `last_checked_at` |
 
 ### `HealthPanel.tsx` — Display Logic
 
@@ -1049,24 +1079,25 @@ export default defineConfig({
 });
 ```
 
-### 💡 Tips
+### Milestone 6 💡 Tips
 
 > **Tip:** Start with a hardcoded mock data array before connecting SSE. Verify the UI looks right first, then plug in real data.
-
+>
 > **Tip:** Use `new Date(dateString).toLocaleString()` to format ISO timestamps into readable local time without any date library.
-
+>
 > **Tip:** If Tailwind classes aren't applying, ensure your `tailwind.config.js` has `content: ["./src/**/*.{ts,tsx}"]` so Tailwind scans your React files.
-
+>
 > **Tip:** The `ConfigEditor` component is the hardest. Build it last. Start with it being read-only (`GET /api/config`), then add save functionality (`PUT /api/config`).
 
 ---
 
 ## Milestone 7 — Docker Integration (2 hours)
 
-### Goal
+### Milestone 7 Goal
+
 Package everything into a single `docker-compose up` command that starts the app, Mailpit, and Greenmail.
 
-### Todo List
+### Milestone 7 Todo List
 
 - [ ] Write multi-stage `Dockerfile`
 - [ ] Write `docker-compose.yml` with three services
@@ -1143,15 +1174,16 @@ volumes:
   mailbox_data:
 ```
 
-### 💡 Tips
+### Milestone 7 💡 Tips
 
 > **Tip:** In `config.yaml`, use Docker service names (`greenmail`, `mailpit`) as hostnames — not `localhost`. Docker Compose puts all services on the same network.
-
+>
 > **Tip:** Run `docker-compose logs -f app` to see backend logs in real time while troubleshooting.
-
+>
 > **Tip:** If you change Python code, you need to rebuild: `docker-compose up --build app`. If you only change `config.yaml`, you can restart: `docker-compose restart app`.
-
+>
 > **Tip:** To send a test email to Greenmail, use any SMTP client or Python:
+>
 > ```python
 > import smtplib
 > from email.mime.text import MIMEText
@@ -1167,12 +1199,14 @@ volumes:
 
 ## Milestone 8 — Testing & Demo Polish (2 hours)
 
-### Goal
+### Milestone 8 Goal
+
 Verify all core scenarios work end-to-end and prepare the demo script.
 
 ### Testing Checklist
 
 #### Backend Unit Tests (manual, in Python REPL)
+
 - [ ] `load_config()` validates a correct `config.yaml` without error
 - [ ] `load_config()` raises `ValidationError` when a required field is missing
 - [ ] `compute_status()` returns `OK` when elapsed < 75% of interval
@@ -1184,6 +1218,7 @@ Verify all core scenarios work end-to-end and prepare the demo script.
 - [ ] SQLite state survives a process restart
 
 #### Integration Tests (manual, with Docker running)
+
 - [ ] `curl http://localhost:8000/api/status` returns a JSON array
 - [ ] `curl http://localhost:8000/api/health` returns health data
 - [ ] `curl http://localhost:8000/api/alerts` returns alert history
@@ -1195,6 +1230,7 @@ Verify all core scenarios work end-to-end and prepare the demo script.
 - [ ] `docker-compose down && docker-compose up` → state persists
 
 #### UI Checks
+
 - [ ] Dashboard loads without errors at `localhost:8000`
 - [ ] Status badge colors update in real time (no page refresh needed)
 - [ ] Alert History shows new entries after an alert fires
@@ -1202,7 +1238,7 @@ Verify all core scenarios work end-to-end and prepare the demo script.
 
 ### Demo Run-Through
 
-```
+```text
 Step 1: docker-compose up --build
          → Open localhost:8000 → All rows green ✓
 
@@ -1229,41 +1265,41 @@ Step 6: docker-compose down && docker-compose up
 
 ### Python Async Pitfalls
 
-| Problem | Solution |
-|---|---|
-| `imapclient` blocks event loop | Wrap in `run_in_executor(None, fn)` |
-| SQLite "database is locked" error | Use WAL mode; open short-lived connections |
-| Tasks silently crash | Always `await task` or check `task.exception()` |
-| Config reload causes race condition | Use `asyncio.Lock()` when replacing config |
+ | Problem | Solution |
+| --- | --- |
+ | `imapclient` blocks event loop | Wrap in `run_in_executor(None, fn)` |
+ | SQLite "database is locked" error | Use WAL mode; open short-lived connections |
+ | Tasks silently crash | Always `await task` or check `task.exception()` |
+ | Config reload causes race condition | Use `asyncio.Lock()` when replacing config |
 
 ### IMAP / Email Pitfalls
 
-| Problem | Solution |
-|---|---|
-| Encoded subject not matching regex | Always `decode_header()` before regex |
-| UID search returns empty on first run | Fallback to `SEARCH UNSEEN` if no watermark |
-| Connection drops after idle timeout | Catch `IMAPClientAbortError` and reconnect |
-| Multi-part email body is None | Check `get_content_type() == "text/plain"` |
+ | Problem | Solution |
+| --- | --- |
+ | Encoded subject not matching regex | Always `decode_header()` before regex |
+ | UID search returns empty on first run | Fallback to `SEARCH UNSEEN` if no watermark |
+ | Connection drops after idle timeout | Catch `IMAPClientAbortError` and reconnect |
+ | Multi-part email body is None | Check `get_content_type() == "text/plain"` |
 
 ### Docker Pitfalls
 
-| Problem | Solution |
-|---|---|
-| App starts before Greenmail | Add `restart: unless-stopped` and let poller retry |
-| Config file not found in container | Check `COPY config.yaml .` exists in Dockerfile |
-| SQLite file lost on restart | Use named volume, not bind mount |
-| Frontend not updating | Run `npm run build` before `docker-compose up --build` |
+ | Problem | Solution |
+| --- | --- |
+ | App starts before Greenmail | Add `restart: unless-stopped` and let poller retry |
+ | Config file not found in container | Check `COPY config.yaml .` exists in Dockerfile |
+ | SQLite file lost on restart | Use named volume, not bind mount |
+ | Frontend not updating | Run `npm run build` before `docker-compose up --build` |
 
 ### General Tips for a Beginner
 
 > **Start small:** Get one keyword group working end-to-end before adding more. It's easier to debug a simple case.
-
+>
 > **Log everything:** Add `print()` or `logger.info()` statements liberally during development. Remove noisy ones before the demo.
-
+>
 > **Use small intervals:** Set `interval_minutes: 1` during development so you don't have to wait hours to see alerts.
-
+>
 > **Commit often:** Run `git commit -m "working message"` after each milestone. You can always revert if something breaks.
-
+>
 > **Read error messages:** Python error messages tell you exactly which file and line failed. Always start debugging from the bottom of the traceback (that's where the actual error is).
 
 ---
@@ -1271,6 +1307,7 @@ Step 6: docker-compose down && docker-compose up
 ## Demo Script
 
 ### Setup (5 minutes before presenting)
+
 ```bash
 docker-compose up --build -d
 # wait ~20s for services to start
@@ -1280,20 +1317,21 @@ open http://localhost:8025     # mailpit
 
 ### Live Demo Flow (10 minutes)
 
-| Step | Action | Expected Result |
-|---|---|---|
-| 1 | Show `localhost:8000` | All keyword groups show green OK badges |
-| 2 | Mention config: `interval_minutes: 2` | Explain the SLA window concept |
-| 3 | Wait ~90 seconds | Row changes to yellow WARNING badge live |
-| 4 | Wait ~30 more seconds | Row changes to red ALERTING badge |
-| 5 | Switch to `localhost:8025` | Show HTML alert email in Mailpit inbox |
-| 6 | Run `python send_test_email.py` | Explain: simulates expected email arriving |
-| 7 | Switch back to dashboard | Row flips to green OK badge within 30s |
-| 8 | Click Config Editor | Show `interval_minutes` field, change it, save |
-| 9 | Show hot reload log | Explain: no restart needed |
-| 10 | `docker-compose down && up` | Show state persists — last_seen_at still there |
+ | Step | Action | Expected Result |
+| --- | --- | --- |
+ | 1 | Show `localhost:8000` | All keyword groups show green OK badges |
+ | 2 | Mention config: `interval_minutes: 2` | Explain the SLA window concept |
+ | 3 | Wait ~90 seconds | Row changes to yellow WARNING badge live |
+ | 4 | Wait ~30 more seconds | Row changes to red ALERTING badge |
+ | 5 | Switch to `localhost:8025` | Show HTML alert email in Mailpit inbox |
+ | 6 | Run `python send_test_email.py` | Explain: simulates expected email arriving |
+ | 7 | Switch back to dashboard | Row flips to green OK badge within 30s |
+ | 8 | Click Config Editor | Show `interval_minutes` field, change it, save |
+ | 9 | Show hot reload log | Explain: no restart needed |
+ | 10 | `docker-compose down && up` | Show state persists — last_seen_at still there |
 
 ### `send_test_email.py` (put in project root)
+
 ```python
 import smtplib, sys
 from email.mime.text import MIMEText
@@ -1312,6 +1350,7 @@ print(f"Test email sent for group: {group}")
 ```
 
 Usage:
+
 ```bash
 python send_test_email.py "Monthly Sales Report"
 ```
@@ -1320,17 +1359,15 @@ python send_test_email.py "Monthly Sales Report"
 
 ## Key Technical Decisions Summary
 
-| Concern | Choice | Reason |
-|---|---|---|
-| IMAP library | `imapclient` | Clean API, UID tracking, battle-tested |
-| Persistence | SQLite WAL | Zero extra infrastructure; survives restarts |
-| Async runtime | `asyncio` | Non-blocking I/O; one task per mailbox |
-| Matching | 3-tier pipeline | Fast deterministic path + optional LLM fallback |
-| Alert delivery | `smtplib` + Mailpit | 100% offline demo; visual proof in browser |
-| Real-time UI | SSE + EventSource | Simpler than WebSocket; no extra library |
-| Config | YAML + `.env` | Operator-friendly; secrets not in version control |
-| Deployment | Docker Compose | One command; portable; reproducible |
+ | Concern | Choice | Reason |
+| --- | --- | --- |
+ | IMAP library | `imapclient` | Clean API, UID tracking, battle-tested |
+ | Persistence | SQLite WAL | Zero extra infrastructure; survives restarts |
+ | Async runtime | `asyncio` | Non-blocking I/O; one task per mailbox |
+ | Matching | 3-tier pipeline | Fast deterministic path + optional LLM fallback |
+ | Alert delivery | `smtplib` + Mailpit | 100% offline demo; visual proof in browser |
+ | Real-time UI | SSE + EventSource | Simpler than WebSocket; no extra library |
+ | Config | YAML + `.env` | Operator-friendly; secrets not in version control |
+ | Deployment | Docker Compose | One command; portable; reproducible |
 
 ---
-
-*Last updated: 2026-02-24*
