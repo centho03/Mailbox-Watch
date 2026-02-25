@@ -5,7 +5,7 @@ print("Preparing test email payload for Mailbox Watch...")
 
 # Draft the mock email using EmailMessage
 msg = EmailMessage()
-msg.set_content("This is the mock test body for the monthly sales. Please ignore.")
+msg.set_content("This is the mock test body for the monthly sales. new Please ignore.")
 msg["Subject"] = "Test Sales Report"
 msg["From"] = "reports@erp.internal" # Matches tier1 sender filter
 msg["To"] = "monitor@localhost"

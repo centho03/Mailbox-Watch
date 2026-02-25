@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from backend.config import load_config
@@ -11,21 +12,16 @@ from backend.poller import IMAPPoller
 from backend.matcher import Matcher
 from backend.alerter import Alerter
 
-from backend.api import status, alerts, config_api
+from backend.api import status, alerts, config_api, auth
+
+logger = logging.getLogger(__name__)
 
 poller_tasks = []
 state_store = SQLiteStateStore()
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # STARTUP
-    config = load_config()
-    
-    # Store globally for API access
-    app.state.config = config
-    app.state.store = state_store
-    
-    await state_store.init_db()
+async def start_pollers(app: FastAPI):
+    global poller_tasks
+    config = app.state.config
     
     matcher = Matcher(config, state_store)
     alerter = Alerter(config, state_store)
@@ -40,6 +36,41 @@ async def lifespan(app: FastAPI):
         )
         task = asyncio.create_task(poller.start())
         poller_tasks.append(task)
+    logger.info(f"Started {len(poller_tasks)} poller tasks.")
+
+async def reload_pollers(app: FastAPI):
+    global poller_tasks
+    logger.info("Reloading poller tasks due to config change...")
+    
+    # Cancel existing tasks
+    for task in poller_tasks:
+        task.cancel()
+    
+    # Wait for them to truly cancel
+    await asyncio.gather(*poller_tasks, return_exceptions=True)
+    poller_tasks.clear()
+    
+    # Reload config from disk
+    app.state.config = load_config()
+    
+    # Start fresh pollers
+    await start_pollers(app)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # STARTUP
+    config = load_config()
+    
+    # Store globally for API access
+    app.state.config = config
+    app.state.store = state_store
+    
+    # Expose reload function to endpoints
+    app.state.reload_pollers = lambda: asyncio.create_task(reload_pollers(app))
+    
+    await state_store.init_db()
+    
+    await start_pollers(app)
         
     yield
     
@@ -61,6 +92,7 @@ app.add_middleware(
 app.include_router(status.router)
 app.include_router(alerts.router)
 app.include_router(config_api.router)
+app.include_router(auth.router)
 
 # Mount React build (it might not exist yet during initial testing, so fail gracefully)
 try:
