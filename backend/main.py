@@ -42,6 +42,13 @@ async def reload_pollers(app: FastAPI):
     global poller_tasks
     logger.info("Reloading poller tasks due to config change...")
     
+    # Load first: if the file is unusable, keep the current pollers running
+    try:
+        new_config = load_config()
+    except Exception as e:
+        logger.error(f"Config reload failed, keeping current config: {e}")
+        return
+
     # Cancel existing tasks
     for task in poller_tasks:
         task.cancel()
@@ -50,8 +57,7 @@ async def reload_pollers(app: FastAPI):
     await asyncio.gather(*poller_tasks, return_exceptions=True)
     poller_tasks.clear()
     
-    # Reload config from disk
-    app.state.config = load_config()
+    app.state.config = new_config
     
     # Start fresh pollers
     await start_pollers(app)

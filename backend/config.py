@@ -1,7 +1,7 @@
 import os
 import yaml
 from typing import List, Optional
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 from dotenv import load_dotenv
 
 class MailboxConfig(BaseModel):
@@ -11,7 +11,8 @@ class MailboxConfig(BaseModel):
     tls: bool
     username: str
     password_env: str
-    password: Optional[str] = ""
+    # Always read from the environment; excluded so it never reaches the API or config.yaml
+    password: Optional[str] = Field(default="", exclude=True, repr=False)
 
     @model_validator(mode='after')
     def resolve_password(self) -> 'MailboxConfig':
@@ -24,7 +25,7 @@ class KeywordGroupConfig(BaseModel):
     sender_filter: Optional[str] = None
     keywords: List[str]
     matching_mode: str
-    interval_minutes: int
+    interval_minutes: int = Field(gt=0)
 
 class AlertingConfig(BaseModel):
     smtp_host: str
@@ -36,7 +37,7 @@ class AppConfig(BaseModel):
     mailboxes: List[MailboxConfig]
     keyword_groups: List[KeywordGroupConfig]
     alerting: AlertingConfig
-    polling_interval_seconds: int = 30
+    polling_interval_seconds: int = Field(default=30, gt=0)
 
 def load_config(path: str = "config.yaml") -> AppConfig:
     load_dotenv()

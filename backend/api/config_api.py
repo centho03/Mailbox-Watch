@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Request, HTTPException, Depends
-from pydantic import BaseModel
+from pydantic import ValidationError
 import yaml
 import logging
 from backend.api.auth import verify_token
+from backend.config import AppConfig
 
 logger = logging.getLogger(__name__)
 
@@ -10,16 +11,8 @@ router = APIRouter()
 
 @router.get("/api/config", dependencies=[Depends(verify_token)])
 async def get_config(request: Request):
-    # To redact passwords properly, we should load raw or manipulate dict
-    config = request.app.state.config
-    config_dict = config.model_dump()
-    
-    # Redact actual parsed password but keep password_env
-    for m in config_dict.get("mailboxes", []):
-        if "password" in m:
-            m["password"] = "***"
-            
-    return config_dict
+    # Passwords are excluded by the model itself
+    return request.app.state.config.model_dump()
 
 @router.put("/api/config", dependencies=[Depends(verify_token)])
 async def update_config(request: Request):
@@ -28,24 +21,21 @@ async def update_config(request: Request):
     except Exception as e:
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
         
+    # Validate before touching config.yaml, so a bad config can't replace a working one
     try:
-        # We need to deeply merge/restore the passwords that were redacted as "***"
-        # Since we don't want the frontend overwriting real passwords with "***"
-        current_config_dict = request.app.state.config.model_dump()
-        
-        # Restore redacted passwords
-        if "mailboxes" in new_config_dict:
-            for i, mailbox in enumerate(new_config_dict["mailboxes"]):
-                if mailbox.get("password") == "***":
-                    try:
-                        mailbox["password"] = current_config_dict["mailboxes"][i]["password"]
-                    except IndexError:
-                        pass # If they added a new mailbox with *** (unlikely)
-                        
-        # Dump back to config.yaml
-        with open("config.yaml", "w") as f:
-            yaml.dump(new_config_dict, f, default_flow_style=False, sort_keys=False)
-            
+        new_config = AppConfig.model_validate(new_config_dict)
+    except ValidationError as e:
+        # Report only location and message: the full error echoes submitted values
+        problems = "; ".join(
+            f"{'.'.join(str(part) for part in err['loc'])}: {err['msg']}" for err in e.errors()
+        )
+        raise HTTPException(status_code=422, detail=problems)
+
+    try:
+        new_yaml = yaml.safe_dump(new_config.model_dump(), default_flow_style=False, sort_keys=False, allow_unicode=True)
+        with open("config.yaml", "w", encoding="utf-8") as f:
+            f.write(new_yaml)
+
         logger.info("Configuration updated via API.")
         
         # Trigger reload of pollers globally

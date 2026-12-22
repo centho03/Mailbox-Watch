@@ -79,12 +79,13 @@ export default function ConfigEditor() {
                     sessionStorage.removeItem("admin_token");
                     setToken("");
                 }
-                throw new Error("Failed to save");
+                const body = await res.json().catch(() => null);
+                throw new Error(typeof body?.detail === "string" ? body.detail : "Failed to save");
             }
             setMsg("Configuration saved! Backend is reloading.");
             setTimeout(() => setMsg(""), 3000);
         } catch (e: any) {
-            setMsg(e.message || "Error saving config");
+            setMsg(`Error: ${e.message || "could not save config"}`);
         } finally {
             setSaving(false);
         }
@@ -153,7 +154,7 @@ export default function ConfigEditor() {
                         <li><strong>Global Constants:</strong> Sets the base frequency at which monitored mailboxes are actively checked.</li>
                         <li><strong>Keyword Groups:</strong> Define what emails to look for. Set a target <em>Interval (Deadline)</em> date and time; if the email isn't seen by that deadline, an alert is triggered.</li>
                         <li><strong>Alert Settings:</strong> Configure the SMTP server used to send out notification warnings, and who they go to.</li>
-                        <li><strong>Mailboxes:</strong> Add IMAP credentials to connect to external inboxes. Passwords left as <code>***</code> will remain unchanged.</li>
+                        <li><strong>Mailboxes:</strong> Add IMAP connections to external inboxes. Passwords are read from <code>.env</code>; enter the variable name here, not the password.</li>
                     </ul>
                 </div>
 
@@ -398,8 +399,7 @@ export default function ConfigEditor() {
                                     port: 993,
                                     tls: true,
                                     username: "user@example.com",
-                                    password_env: "IMAP_PASSWORD",
-                                    password: ""
+                                    password_env: "IMAP_PASSWORD"
                                 });
                                 setConfig({ ...config, mailboxes: newMailboxes });
                             }}
@@ -428,7 +428,6 @@ export default function ConfigEditor() {
                                         onClick={() => {
                                             if (confirm(`Delete mailbox "${mb.id}"?`)) {
                                                 const newMbs = [...config.mailboxes];
-                                                newMbs[i].password = ""; // clear pass just in case
                                                 newMbs.splice(i, 1);
                                                 setConfig({ ...config, mailboxes: newMbs });
                                             }
@@ -500,15 +499,15 @@ export default function ConfigEditor() {
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-sm font-semibold text-gray-700 mb-1">Password</label>
+                                        <label className="block text-sm font-semibold text-gray-700 mb-1">Password Variable (from .env)</label>
                                         <input
-                                            type="password"
-                                            className="w-full bg-white/60 border-white/50 rounded-lg p-2 border shadow-sm backdrop-blur-sm focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-300 transition-all outline-none font-mono tracking-widest text-lg"
-                                            placeholder="Leave as *** to keep unchanged"
-                                            value={mb.password || ""}
+                                            type="text"
+                                            className="w-full bg-white/60 border-white/50 rounded-lg p-2 border shadow-sm backdrop-blur-sm focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-300 transition-all outline-none font-mono"
+                                            placeholder="IMAP_PASSWORD"
+                                            value={mb.password_env || ""}
                                             onChange={(e) => {
                                                 const newMbs = [...config.mailboxes];
-                                                newMbs[i].password = e.target.value;
+                                                newMbs[i].password_env = e.target.value;
                                                 setConfig({ ...config, mailboxes: newMbs });
                                             }}
                                         />
