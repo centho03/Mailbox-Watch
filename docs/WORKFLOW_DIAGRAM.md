@@ -1,7 +1,7 @@
 ```mermaid
 flowchart TD
     %% Phase 1: Trigger
-    Timer((⏱️ Poll Timer)) --> Fetch[Fetch Unseen Emails\nimapclient · IMAP4_SSL · UID watermark]
+    Timer((⏱️ Poll Timer)) --> Fetch[Fetch Unseen Emails\nimapclient · IMAP4_SSL]
     Fetch --> ConnOK{Connection OK?}
     ConnOK -- Fail --> Retry[Log Error\nExponential Backoff\nRetry]
     Retry --> Fetch

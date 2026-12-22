@@ -1,6 +1,26 @@
 # 📬 Mailbox Watch
 
-Automated, reliable, and real-time. Mailbox Watch is a resilient monitoring and filtering system designed to observe shared mailboxes, parse emails through an intelligent 3-tier pipeline, track SLAs, suppress duplicate alerting noise, and surface live operational status to an operations team via a React dashboard.
+[![Tests](https://github.com/centho03/Mailbox-Watch/actions/workflows/tests.yml/badge.svg)](https://github.com/centho03/Mailbox-Watch/actions/workflows/tests.yml)
+
+**Get alerted when an important email *doesn't* arrive.** Many businesses rely on scheduled emails such as reports, backup logs and exports. When one goes missing, nobody notices until something breaks. Mailbox Watch checks your mailboxes, tracks when each expected email last arrived, and alerts you when one is late.
+
+![Mailbox Watch dashboard with sample data: two connected mailboxes, and three expected emails showing OK, warning and alerting](docs/images/dashboard.png)
+
+## 👥 About this project
+
+Built as a team for the Mailbox Watch hackathon challenge by Istekki in February 2026. The original repository is [jukkamaa/Mailbox-Watch](https://github.com/jukkamaa/Mailbox-Watch).
+
+* **Innocent** ([@centho03](https://github.com/centho03)): project plan, architecture and technology choices
+* **Jukka Maaninka** ([@jukkamaa](https://github.com/jukkamaa)): backend, dashboard and Docker setup
+* **Sur**: README and workflow diagram
+
+This fork continues the project after the hackathon. It adds:
+
+* Alerts that keep working when a mailbox is unreachable, and health status for each mailbox
+* Encrypted alert emails, expiring login tokens and passwords kept out of the config file
+* Regular expression patterns, AI-only matching and alert reminders
+* Checks that stop an invalid config from replacing a working one
+* An automated test suite that runs on every push
 
 ---
 
@@ -30,7 +50,7 @@ Automated, reliable, and real-time. Mailbox Watch is a resilient monitoring and 
 
 The system employs a single Docker Compose environment containing the `app` container, `mailpit`, and `greenmail`. It operates as a single Python monolith process where React is built statically and served by FastAPI.
 
-For a comprehensive visual flowchart of the system trigger, filtering pipeline, and alerting phases, see [WORKFLOW_DIAGRAM.md](./WORKFLOW_DIAGRAM.md).
+For a comprehensive visual flowchart of the system trigger, filtering pipeline, and alerting phases, see [WORKFLOW_DIAGRAM.md](docs/WORKFLOW_DIAGRAM.md).
 
 ---
 
@@ -65,7 +85,7 @@ To spin up the entire application stack including mock mail servers locally:
 1. **Clone the repository:**
 
     ```bash
-    git clone https://github.com/jukkamaa/Mailbox-Watch.git
+    git clone https://github.com/centho03/Mailbox-Watch.git
     cd Mailbox-Watch
     ```
 
@@ -87,6 +107,17 @@ To spin up the entire application stack including mock mail servers locally:
     * **React Dashboard:** `http://localhost:8000` (Served natively through static files on FastAPI port)
     * **Mailpit SMTP UI:** `http://localhost:8025`
     * **FastAPI Swagger Docs:** `http://localhost:8000/docs`
+
+---
+
+### Try the guided demo
+
+This walks through an email arriving, one going missing, the alert, and the recovery in about 75 seconds:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build
+python demo_presentation.py a   # in a second terminal; needs: pip install requests
+```
 
 ---
 
@@ -170,6 +201,8 @@ mailbox-watch/
 ├── .env.example
 ├── Dockerfile           ← Multi-stage build
 ├── docker-compose.yml
-├── README.md
-└── WORKFLOW_DIAGRAM.md  ← System workflow diagram
+├── tests/               ← Automated tests (pytest)
+├── docs/                ← Documentation, workflow diagram and original planning notes
+├── demo_presentation.py ← Guided demo of the full alert cycle
+└── README.md
 ```
