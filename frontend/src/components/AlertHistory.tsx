@@ -18,7 +18,7 @@ export default function AlertHistory() {
                 const res = await fetch("/api/alerts");
                 const data = await res.json();
                 setLogs(data);
-            } catch (e) {
+            } catch {
                 console.error("Failed to fetch alert history");
             }
         };

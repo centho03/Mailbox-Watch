@@ -173,6 +173,16 @@ pytest
 
 ---
 
+## 🚧 Known limitations
+
+* **Mailbox sign-in is password-only.** Microsoft 365 needs OAuth to read mail over IMAP, which isn't supported yet.
+* **Tested against a local mail server (Greenmail) only**, not a real provider or an encrypted IMAP connection.
+* **AI matching was tested with a stand-in server**, not the real OpenAI API. If the AI service is down, the email counts as not matching.
+* **Login attempts aren't limited**, so keep the app on a trusted network and use a long admin password.
+* **During a long outage, checks slow down** to about one every five minutes, so alerts can be that late.
+
+---
+
 ## 📂 Project Structure
 
 ```text

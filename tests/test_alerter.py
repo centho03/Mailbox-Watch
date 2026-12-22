@@ -41,6 +41,33 @@ def test_new_group_gets_a_full_window_even_long_after_first_startup(store):
     asyncio.run(store.set_health("startup_time", minutes_ago(100000).isoformat()))
     assert check(store) == 0
     assert status(store) == "OK"
+    assert asyncio.run(store.get_keyword_state(GROUP))["last_seen_at"] is None
+
+
+def test_never_seen_email_alerts_after_one_window(store):
+    set_state(store, monitoring_since=minutes_ago(61))
+    assert check(store, times=2) == 1
+    assert "Last seen: never" in asyncio.run(store.get_recent_alerts())[0]["message"]
+
+
+def test_old_email_found_at_first_start_does_not_alert(store):
+    asyncio.run(Matcher(make_config(), store).match_and_process("main", raw_email(), minutes_ago(5000)))
+    assert check(store) == 0
+
+
+@pytest.mark.parametrize("mailbox_status,subject,history", [
+    ("ok", "Missing email", "Missing email."),
+    ("error", "Mailbox unreachable", "Mailbox unreachable"),
+])
+def test_alert_says_when_the_mailbox_could_not_be_checked(store, monkeypatch, mailbox_status, subject, history):
+    messages = []
+    monkeypatch.setattr(FakeSMTP, "sendmail", lambda self, sender, to, message: messages.append(message))
+    monkeypatch.setattr(alerter_module.smtplib, "SMTP", FakeSMTP)
+    asyncio.run(store.set_health("mailbox_status_main", mailbox_status))
+    set_state(store, last_seen_at=minutes_ago(90))
+    asyncio.run(Alerter(make_config(), store).check_intervals_and_alert("main"))
+    assert f"Subject: [ALERT] {subject}: {GROUP}" in messages[0]
+    assert asyncio.run(store.get_recent_alerts())[0]["message"].startswith(history)
 
 
 def test_one_alert_per_missing_email(store):
@@ -117,5 +144,5 @@ def test_encrypts_before_logging_in(store, monkeypatch, security, expected):
     config = make_config()
     config.alerting = AlertingConfig(smtp_host="h", smtp_port=1, from_addr="a", to_addrs=["b"], smtp_security=security,
                                      smtp_username="u", smtp_password_env="TEST_SMTP_PW")
-    Alerter(config, store).send_alert_email(config, GROUP, "1 minute(s)")
+    Alerter(config, store).send_alert_email(config, GROUP, "1 minute(s) ago")
     assert FakeSMTP.calls == expected

@@ -1,46 +1,16 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { AppConfig } from "../types";
 
 export default function ConfigEditor() {
     const [token, setToken] = useState(sessionStorage.getItem("admin_token") || "");
     const [password, setPassword] = useState("");
 
-    const [config, setConfig] = useState<any>(null);
+    const [config, setConfig] = useState<AppConfig | null>(null);
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [msg, setMsg] = useState("");
 
-    useEffect(() => {
-        if (token) {
-            loadConfig();
-        }
-    }, [token]);
-
-    const handleLogin = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setLoading(true);
-        setMsg("");
-        try {
-            const res = await fetch("/api/login", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ password })
-            });
-            if (!res.ok) {
-                const body = await res.json().catch(() => null);
-                throw new Error(typeof body?.detail === "string" ? body.detail : "Login failed");
-            }
-            const data = await res.json();
-            sessionStorage.setItem("admin_token", data.token);
-            setToken(data.token);
-            setMsg("");
-        } catch (e: any) {
-            setMsg(e.message);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const loadConfig = () => {
+    const loadConfig = useCallback(() => {
         setLoading(true);
         fetch("/api/config", {
             headers: { "Authorization": `Bearer ${token}` }
@@ -63,6 +33,37 @@ export default function ConfigEditor() {
                 setMsg(e.message);
                 setLoading(false);
             });
+    }, [token]);
+
+    useEffect(() => {
+        if (token) {
+            loadConfig();
+        }
+    }, [token, loadConfig]);
+
+    const handleLogin = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setLoading(true);
+        setMsg("");
+        try {
+            const res = await fetch("/api/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ password })
+            });
+            if (!res.ok) {
+                const body = await res.json().catch(() => null);
+                throw new Error(typeof body?.detail === "string" ? body.detail : "Login failed");
+            }
+            const data = await res.json();
+            sessionStorage.setItem("admin_token", data.token);
+            setToken(data.token);
+            setMsg("");
+        } catch (e) {
+            setMsg(e instanceof Error ? e.message : "Login failed");
+        } finally {
+            setLoading(false);
+        }
     };
 
     const handleSave = async () => {
@@ -87,8 +88,8 @@ export default function ConfigEditor() {
             }
             setMsg("Configuration saved! Backend is reloading.");
             setTimeout(() => setMsg(""), 3000);
-        } catch (e: any) {
-            setMsg(`Error: ${e.message || "could not save config"}`);
+        } catch (e) {
+            setMsg(`Error: ${e instanceof Error ? e.message : "could not save config"}`);
         } finally {
             setSaving(false);
         }
@@ -155,7 +156,7 @@ export default function ConfigEditor() {
                     <h3 className="text-md font-bold text-indigo-900 mb-2">How to use the Configuration Editor</h3>
                     <ul className="list-disc list-inside text-sm text-blue-900 space-y-1">
                         <li><strong>Global Constants:</strong> Sets the base frequency at which monitored mailboxes are actively checked.</li>
-                        <li><strong>Keyword Groups:</strong> Define what emails to look for. Set a target <em>Interval (Deadline)</em> date and time; if the email isn't seen by that deadline, an alert is triggered.</li>
+                        <li><strong>Keyword Groups:</strong> Define what emails to look for. <em>Expected Every</em> is the longest acceptable gap between emails; if no email arrives in that time, an alert is sent.</li>
                         <li><strong>Alert Settings:</strong> Configure the SMTP server used to send out notification warnings, and who they go to.</li>
                         <li><strong>Mailboxes:</strong> Add IMAP connections to external inboxes. Passwords are read from <code>.env</code>; enter the variable name here, not the password.</li>
                     </ul>
@@ -189,8 +190,10 @@ export default function ConfigEditor() {
                                     mailbox_id: "main",
                                     sender_filter: "",
                                     keywords: [],
+                                    patterns: [],
                                     matching_mode: "hybrid",
-                                    interval_minutes: 5
+                                    interval_minutes: 60,
+                                    alert_cooldown_minutes: null
                                 });
                                 setConfig({ ...config, keyword_groups: newGroups });
                             }}
@@ -200,7 +203,7 @@ export default function ConfigEditor() {
                         </button>
                     </div>
                     <div className="space-y-6">
-                        {config.keyword_groups.map((group: any, i: number) => (
+                        {config.keyword_groups.map((group, i) => (
                             <div key={i} className="bg-white/50 backdrop-blur-md p-5 rounded-2xl border border-white/60 shadow-sm hover:shadow-md transition-shadow">
                                 <div className="flex justify-between items-center mb-5">
                                     <input
@@ -242,18 +245,15 @@ export default function ConfigEditor() {
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-sm font-semibold text-gray-700 mb-1">Interval (Deadline)</label>
+                                        <label className="block text-sm font-semibold text-gray-700 mb-1">Expected Every (Minutes)</label>
                                         <input
-                                            type="datetime-local"
+                                            type="number"
+                                            min={1}
                                             className="w-full bg-white/60 border-white/50 rounded-lg p-2 border shadow-sm backdrop-blur-sm focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-300 transition-all outline-none"
-                                            value={new Date(Date.now() + (group.interval_minutes || 0) * 60000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
+                                            value={group.interval_minutes ?? ""}
                                             onChange={(e) => {
-                                                const selectedDt = new Date(e.target.value).getTime();
-                                                const now = Date.now();
-                                                let diff = Math.floor((selectedDt - now) / 60000);
-                                                if (diff < 1) diff = 1;
                                                 const newGroups = [...config.keyword_groups];
-                                                newGroups[i].interval_minutes = diff;
+                                                newGroups[i].interval_minutes = e.target.value === "" ? null : parseInt(e.target.value);
                                                 setConfig({ ...config, keyword_groups: newGroups });
                                             }}
                                         />
@@ -491,7 +491,7 @@ export default function ConfigEditor() {
                         </button>
                     </div>
                     <div className="space-y-6">
-                        {config.mailboxes.map((mb: any, i: number) => (
+                        {config.mailboxes.map((mb, i) => (
                             <div key={i} className="bg-white/50 backdrop-blur-md p-5 rounded-2xl border border-white/60 shadow-sm hover:shadow-md transition-shadow">
                                 <div className="flex justify-between items-center mb-5">
                                     <h4 className="font-bold text-lg text-gray-800 flex items-center">

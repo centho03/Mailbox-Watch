@@ -5,42 +5,32 @@ import json
 from datetime import datetime
 
 from backend.api.timefmt import to_utc_iso
+from backend.state import window_start
 
 router = APIRouter()
 
+async def build_status(app):
+    """Status rows for all configured keyword groups; reads the config each time, as it can be reloaded"""
+    groups = {g.name: g for g in app.state.config.keyword_groups}
+    rows = []
+    for state in await app.state.store.get_all_status():
+        group = groups.get(state["group_name"])
+        if not group:
+            continue
+        started = window_start(state)
+        rows.append({
+            "group_name": group.name,
+            "status": state["status"],
+            "last_seen_at": to_utc_iso(state["last_seen_at"]),  # None if no email was ever seen
+            "last_checked_at": to_utc_iso(state["last_checked_at"]),
+            "interval_minutes": group.interval_minutes,
+            "elapsed_minutes": int((datetime.utcnow() - started).total_seconds() / 60) if started else 0
+        })
+    return rows
+
 @router.get("/api/status")
 async def get_status(request: Request):
-    store = request.app.state.store
-    app_config = request.app.state.config
-    
-    statuses = await store.get_all_status()
-    # Enhance with config data
-    enhanced = []
-    
-    config_groups = {g.name: g for g in app_config.keyword_groups}
-    
-    for row in statuses:
-        name = row["group_name"]
-        group_cfg = config_groups.get(name)
-        if not group_cfg:
-            continue
-            
-        last_seen = row.get("last_seen_at")
-        elapsed_mins = 0
-        if last_seen:
-            last_seen_dt = datetime.fromisoformat(last_seen)
-            elapsed = datetime.utcnow() - last_seen_dt
-            elapsed_mins = int(elapsed.total_seconds() / 60)
-            
-        enhanced.append({
-            "group_name": name,
-            "status": row["status"],
-            "last_seen_at": to_utc_iso(last_seen),
-            "last_checked_at": to_utc_iso(row.get("last_checked_at")),
-            "interval_minutes": group_cfg.interval_minutes,
-            "elapsed_minutes": elapsed_mins
-        })
-    return enhanced
+    return await build_status(request.app)
 
 @router.get("/api/health")
 async def get_health(request: Request):
@@ -63,42 +53,9 @@ async def get_health(request: Request):
 
 @router.get("/api/stream")
 async def status_stream(request: Request):
-    store = request.app.state.store
     async def event_generator():
         while True:
-            # Fetch latest config from app state each tick, in case of hot-reload!
-            current_config = request.app.state.config
-            statuses = await store.get_all_status()
-            enhanced = []
-            
-            config_groups = {g.name: g for g in current_config.keyword_groups}
-            
-            for row in statuses:
-                name = row["group_name"]
-                group_cfg = config_groups.get(name)
-                if not group_cfg:
-                    continue
-                    
-                last_seen = row.get("last_seen_at")
-                elapsed_mins = 0
-                if last_seen:
-                    try:
-                        last_seen_dt = datetime.fromisoformat(last_seen)
-                        elapsed = datetime.utcnow() - last_seen_dt
-                        elapsed_mins = int(elapsed.total_seconds() / 60)
-                    except:
-                        pass
-                
-                enhanced.append({
-                    "group_name": name,
-                    "status": row["status"],
-                    "last_seen_at": to_utc_iso(last_seen),
-                    "last_checked_at": to_utc_iso(row.get("last_checked_at")),
-                    "interval_minutes": group_cfg.interval_minutes,
-                    "elapsed_minutes": elapsed_mins
-                })
-
-            yield f"data: {json.dumps(enhanced)}\n\n"
+            yield f"data: {json.dumps(await build_status(request.app))}\n\n"
             await asyncio.sleep(5)
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")

@@ -1,6 +1,6 @@
 import asyncio
 import copy
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -78,6 +78,12 @@ def test_health_reports_each_mailbox(api, store):
     health = api.get("/api/health").json()
     assert health["status"] == "degraded"
     assert health["mailboxes"][0]["last_success_at"] == "2026-01-01T10:00:00+00:00"
+
+
+def test_never_seen_group_has_no_last_email(api, store):
+    asyncio.run(store.upsert_keyword_state(GROUP, monitoring_since=datetime.utcnow() - timedelta(minutes=7)))
+    row = api.get("/api/status").json()[0]
+    assert row["last_seen_at"] is None and row["elapsed_minutes"] == 7
 
 
 def test_times_are_marked_as_utc(api, store):

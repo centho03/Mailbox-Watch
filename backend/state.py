@@ -1,6 +1,12 @@
 import aiosqlite
 import os
+from datetime import datetime
 from typing import Optional, Any, Dict, List
+
+def window_start(state: Dict[str, Any]) -> Optional[datetime]:
+    """When the current arrival window began: the last email, or the start of monitoring if that is later"""
+    times = [datetime.fromisoformat(state[key]) for key in ("last_seen_at", "monitoring_since") if state.get(key)]
+    return max(times, default=None)
 
 class SQLiteStateStore:
     def __init__(self, db_path: str = "data/mailbox.db"):
@@ -27,8 +33,14 @@ class SQLiteStateStore:
                 last_seen_at DATETIME,
                 last_checked_at DATETIME,
                 last_alert_sent_at DATETIME,
-                alert_count INTEGER DEFAULT 0
+                alert_count INTEGER DEFAULT 0,
+                monitoring_since DATETIME
             )""")
+
+            # Databases created before this column existed
+            cursor = await db.execute("PRAGMA table_info(keyword_state)")
+            if "monitoring_since" not in [row[1] for row in await cursor.fetchall()]:
+                await db.execute("ALTER TABLE keyword_state ADD COLUMN monitoring_since DATETIME")
 
             await db.execute("""
             CREATE TABLE IF NOT EXISTS alert_history (

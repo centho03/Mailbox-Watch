@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from typing import Optional
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from backend.state import SQLiteStateStore
+from backend.state import SQLiteStateStore, window_start
 
 logger = logging.getLogger(__name__)
 
@@ -25,19 +25,16 @@ class Alerter:
                 continue
             state = await self.state_store.get_keyword_state(group.name)
             
-            # If no state yet, we initialize it
             if not state:
-                # Treat 'never seen' as seen when monitoring of the group began, so it alerts after 1 window
+                # Never seen: the first window starts now
                 now = datetime.utcnow()
                 if not await self.state_store.get_health("startup_time"):
                     await self.state_store.set_health("startup_time", now.isoformat())
-
-                # Initialize DB row implicitly by writing OK status
                 await self.state_store.upsert_keyword_state(
                     group.name,
                     mailbox_id=group.mailbox_id,
-                    last_seen_at=now,
-                    last_checked_at=datetime.utcnow()
+                    monitoring_since=now,
+                    last_checked_at=now
                 )
                 state = await self.state_store.get_keyword_state(group.name)
 
@@ -60,7 +57,7 @@ class Alerter:
             except:
                 last_alert_sent_at = None
 
-            current_status = self.compute_status(group.interval_minutes, last_seen_at)
+            current_status = self.compute_status(group.interval_minutes, window_start(state))
 
             # Check if status has changed or if it just remained the same
             previous_status = state.get("status", "OK")
@@ -78,10 +75,12 @@ class Alerter:
 
             if current_status == "ALERTING":
                 if self.should_send_alert(last_alert_sent_at, last_seen_at, group.alert_cooldown_minutes):
-                    elapsed_str = self._format_elapsed(last_seen_at)
+                    last_seen_text = self._format_last_seen(last_seen_at)
+                    # When the mailbox is down we can't tell whether the email arrived, so say so
+                    reachable = await self.state_store.get_health(f"mailbox_status_{group.mailbox_id}") != "error"
                     try:
                         # In a thread, so a slow mail server does not block the app
-                        await asyncio.to_thread(self.send_alert_email, self.app_config, group.name, elapsed_str)
+                        await asyncio.to_thread(self.send_alert_email, self.app_config, group.name, last_seen_text, reachable)
                         logger.info(f"Sent ALERT email for group '{group.name}'")
                         
                         # Update state
@@ -94,7 +93,9 @@ class Alerter:
                         
                         # Log to history
                         await self.state_store.append_alert_history(
-                            group.name, "ALERTING", f"Missing email. Last seen: {elapsed_str} ago"
+                            group.name, "ALERTING",
+                            f"{'Missing email' if reachable else 'Mailbox unreachable, could not check for email'}. "
+                            f"Last seen: {last_seen_text}"
                         )
                     except Exception as e:
                         logger.error(f"Failed to send alert email for {group.name}: {e}")
@@ -124,25 +125,35 @@ class Alerter:
             return False
         return datetime.utcnow() - last_alert_sent_at >= timedelta(minutes=cooldown_minutes)
 
-    def _format_elapsed(self, dt: Optional[datetime]) -> str:
+    def _format_last_seen(self, dt: Optional[datetime]) -> str:
         if dt is None:
-            return "Never"
+            return "never"
         elapsed = datetime.utcnow() - dt
         mins = int(elapsed.total_seconds() / 60)
-        return f"{mins} minute(s)"
+        return f"{mins} minute(s) ago"
 
-    def send_alert_email(self, cfg, group_name: str, elapsed_str: str):
+    def send_alert_email(self, cfg, group_name: str, last_seen_text: str, reachable: bool = True):
+        if reachable:
+            subject = f"[ALERT] Missing email: {group_name}"
+            title = "Missing Email Alert"
+            explanation = "No matching email has arrived within the configured window."
+        else:
+            subject = f"[ALERT] Mailbox unreachable: {group_name}"
+            title = "Mailbox Unreachable"
+            explanation = ("The window for this email has passed, but the mailbox can't be reached. "
+                           "The email may have arrived; check the mailbox connection first.")
+
         msg = MIMEMultipart("alternative")
-        msg["Subject"] = f"[ALERT] Missing email: {group_name}"
+        msg["Subject"] = subject
         msg["From"] = cfg.alerting.from_addr
         msg["To"] = ", ".join(cfg.alerting.to_addrs)
 
         html = f"""
         <html><body>
-        <h2 style="color:red">⚠ Missing Email Alert</h2>
+        <h2 style="color:red">⚠ {title}</h2>
         <p><strong>Keyword Group:</strong> {group_name}</p>
-        <p><strong>Last seen:</strong> {elapsed_str} ago</p>
-        <p>No matching email has arrived within the configured window.</p>
+        <p><strong>Last seen:</strong> {last_seen_text}</p>
+        <p>{explanation}</p>
         </body></html>
         """
         msg.attach(MIMEText(html, "html"))

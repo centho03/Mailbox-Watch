@@ -114,6 +114,10 @@ class Matcher:
         if last_seen and datetime.fromisoformat(last_seen) >= arrived_at:
             return
 
+        if not state:
+            # First contact with this group: an old email must not trigger an alert straight away
+            await self.state_store.upsert_keyword_state(group_name, monitoring_since=now)
+
         await self.state_store.upsert_keyword_state(
             group_name,
             mailbox_id=mailbox_id,
