@@ -1,0 +1,28 @@
+# Demo-only settings: short window so a missed email alerts in about a minute.
+# Used by docker-compose.demo.yml; normal runs use config.yaml.
+mailboxes:
+  - id: main
+    host: greenmail     # Docker service name
+    port: 3143
+    tls: false
+    username: monitor
+    password_env: IMAP_PASSWORD   # reads from .env
+
+keyword_groups:
+  - name: "Monthly Sales Report"
+    mailbox_id: main
+    sender_filter: "reports@erp.internal"
+    keywords:
+      - "sales report"
+      - "monthly revenue"
+    matching_mode: hybrid     # keyword | hybrid (keyword+LLM)
+    interval_minutes: 1
+
+alerting:
+  smtp_host: mailpit           # Docker service name
+  smtp_port: 1025
+  from_addr: alerts@mailbox-watch
+  to_addrs:
+    - ops@company.com
+
+polling_interval_seconds: 5

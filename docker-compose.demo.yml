@@ -1,0 +1,6 @@
+# Demo override with a 1-minute alert window:
+#   docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build
+services:
+  app:
+    volumes:
+      - ./config.demo.yaml:/app/config.yaml
