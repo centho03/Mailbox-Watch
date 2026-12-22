@@ -12,7 +12,7 @@ Built as a team for the Mailbox Watch hackathon challenge by Istekki in February
 
 * **Innocent** ([@centho03](https://github.com/centho03)): project plan, architecture and technology choices; designed and built the modern glass-style redesign of the dashboard
 * **Jukka Maaninka** ([@jukkamaa](https://github.com/jukkamaa)): backend, first version of the dashboard, and Docker setup
-* **Sur**: README and workflow diagram
+* **Sur** ([@sureshpun](https://github.com/sureshpun)): README and workflow diagram
 
 Some of the team's work, including the dashboard redesign, was committed from Jukka's account, so the commit history doesn't show every contribution.
 
