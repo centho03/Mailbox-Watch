@@ -8,7 +8,7 @@
 
 ## 👥 About this project
 
-Built as a team for the Mailbox Watch hackathon challenge by Istekki in February 2026. The original repository is [jukkamaa/Mailbox-Watch](https://github.com/jukkamaa/Mailbox-Watch).
+Built as a team for the Mailbox Watch hackathon challenge by Istekki in February 2026. This repository contains the team's full commit history.
 
 * **Innocent** ([@centho03](https://github.com/centho03)): project plan, architecture and technology choices; designed and built the modern glass-style redesign of the dashboard
 * **Jukka Maaninka** ([@jukkamaa](https://github.com/jukkamaa)): backend, first version of the dashboard, and Docker setup
@@ -16,7 +16,7 @@ Built as a team for the Mailbox Watch hackathon challenge by Istekki in February
 
 Some of the team's work, including the dashboard redesign, was committed from Jukka's account, so the commit history doesn't show every contribution.
 
-This fork continues the project after the hackathon. It adds:
+Work continued here after the hackathon, adding:
 
 * Alerts that keep working when a mailbox is unreachable, and health status for each mailbox
 * Encrypted alert emails, expiring login tokens and passwords kept out of the config file
