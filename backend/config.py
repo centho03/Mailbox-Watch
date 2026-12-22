@@ -1,6 +1,6 @@
 import os
 import yaml
-from typing import List, Optional
+from typing import List, Literal, Optional
 from pydantic import BaseModel, Field, model_validator
 from dotenv import load_dotenv
 
@@ -24,8 +24,10 @@ class KeywordGroupConfig(BaseModel):
     mailbox_id: str
     sender_filter: Optional[str] = None
     keywords: List[str]
-    matching_mode: str
+    matching_mode: Literal["keyword", "hybrid", "semantic"]
     interval_minutes: int = Field(gt=0)
+    # Minutes between reminders while an email is still missing; unset = one alert only
+    alert_cooldown_minutes: Optional[int] = Field(default=None, gt=0)
 
 class AlertingConfig(BaseModel):
     smtp_host: str
@@ -38,6 +40,9 @@ class AppConfig(BaseModel):
     keyword_groups: List[KeywordGroupConfig]
     alerting: AlertingConfig
     polling_interval_seconds: int = Field(default=30, gt=0)
+
+def llm_enabled() -> bool:
+    return os.getenv("LLM_ENABLED", "false").lower() == "true"
 
 def load_config(path: str = "config.yaml") -> AppConfig:
     load_dotenv()

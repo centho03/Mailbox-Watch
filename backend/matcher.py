@@ -1,4 +1,3 @@
-import os
 import email
 import re
 import logging
@@ -7,6 +6,8 @@ from email.header import decode_header
 from typing import List, Optional
 from datetime import datetime
 from openai import AsyncOpenAI
+
+from backend.config import llm_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -56,10 +57,10 @@ def tier2_regex_match(text: str, keywords: List[str]) -> bool:
     return bool(re.search(combined, text, re.IGNORECASE))
 
 async def tier3_llm_match(subject: str, body: str, group_name: str) -> bool:
-    client = AsyncOpenAI()  # uses OPENAI_API_KEY from env
     snippet = (subject + " " + body)[:200]
     prompt = f'Does this email relate to "{group_name}"? Reply with just YES or NO.\n\n{snippet}'
     try:
+        client = AsyncOpenAI()  # uses OPENAI_API_KEY from env
         response = await client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[{"role": "user", "content": prompt}],
@@ -77,7 +78,11 @@ class Matcher:
     def __init__(self, app_config, state_store):
         self.app_config = app_config
         self.state_store = state_store
-        self.llm_enabled = os.getenv("LLM_ENABLED", "false").lower() == "true"
+        self.llm_enabled = llm_enabled()
+        if not self.llm_enabled:
+            for group in app_config.keyword_groups:
+                if group.matching_mode == "semantic":
+                    logger.error(f"Group '{group.name}' uses semantic matching but LLM_ENABLED is not true; it will never match.")
 
     async def match_and_process(self, mailbox_id: str, raw_bytes: bytes):
         try:
@@ -109,6 +114,10 @@ class Matcher:
         if not tier1_sender_match(email_msg.sender, group.sender_filter):
             return False
             
+        # Semantic mode skips the keywords and relies on the LLM alone
+        if group.matching_mode == "semantic":
+            return self.llm_enabled and await tier3_llm_match(email_msg.subject, email_msg.body, group.name)
+
         # Tier 2
         text_to_search = email_msg.subject + " " + email_msg.body
         if tier2_regex_match(text_to_search, group.keywords):

@@ -3,7 +3,7 @@ from pydantic import ValidationError
 import yaml
 import logging
 from backend.api.auth import verify_token
-from backend.config import AppConfig
+from backend.config import AppConfig, llm_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +30,9 @@ async def update_config(request: Request):
             f"{'.'.join(str(part) for part in err['loc'])}: {err['msg']}" for err in e.errors()
         )
         raise HTTPException(status_code=422, detail=problems)
+
+    if not llm_enabled() and any(g.matching_mode == "semantic" for g in new_config.keyword_groups):
+        raise HTTPException(status_code=422, detail="Semantic matching needs LLM_ENABLED=true in .env")
 
     try:
         new_yaml = yaml.safe_dump(new_config.model_dump(), default_flow_style=False, sort_keys=False, allow_unicode=True)

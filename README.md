@@ -6,14 +6,14 @@ Automated, reliable, and real-time. Mailbox Watch is a resilient monitoring and 
 
 ## 🚀 Key Features
 
-* **Multi-Mailbox Async Polling:** Uses `imapclient` and UID watermarks to fetch only unseen emails efficiently.
+* **Multi-Mailbox Async Polling:** Uses `imapclient` to fetch only unseen emails efficiently.
 * **Highly Resilient:** Built-in connection lifecycle management with exponential backoff for IMAP/network instability.
 * **Intelligent 3-Tier Hybrid Filtering Engine:**
   * **Tier 1 (Speed):** Native IMAP `SEARCH FROM` for fast sender/domain gating.
-  * **Tier 2 (Precision):** Lightning-fast, hardcoded regex matching against decoded subjects and bodies.
-  * **Tier 3 (AI Fallback - Optional):** Semantic matching using `GPT-4o-mini` on text snippets for ambiguous scenarios.
+  * **Tier 2 (Precision):** Lightning-fast regex matching of your configured keywords against decoded subjects and bodies.
+  * **Tier 3 (AI Fallback - Optional):** Semantic matching using `GPT-4o-mini` on text snippets for ambiguous scenarios. Needs `LLM_ENABLED=true` and an `OPENAI_API_KEY` in `.env`.
 * **State & Alert Management:** Tracks SLA windows internally using a crash-safe SQLite WAL state store.
-* **Alert Fatigue Protection:** Employs smart duplicate alert suppression with custom cooldown periods.
+* **Alert Fatigue Protection:** Sends one alert per missed email, with optional reminders after a custom cooldown period.
 * **Real-Time Dashboard Context:** Pushes state changes (Green/Yellow/Red statuses) from the Python backend to the React dashboard instantly using Server-Sent Events (SSE) via FastAPI.
 
 ---
@@ -94,24 +94,34 @@ To spin up the entire application stack including mock mail servers locally:
 
 Configuration is driven both by environment variables and a live-reloadable `config.yaml` file.
 
-Operators can configure target mailboxes, define group SLAs (`interval_minutes`), modify cooldown periods (`alert_cooldown_minutes`), and toggle `matching_mode` (`keyword`, `semantic`, or `hybrid`) remotely through the UI's ConfigEditor without needing to restart the Docker container.
+Operators can configure target mailboxes, define group SLAs (`interval_minutes`), set how often to send reminders while an email is still missing (`alert_cooldown_minutes`; leave it out to alert only once), and toggle `matching_mode` (`keyword`, `semantic`, or `hybrid`) remotely through the UI's ConfigEditor without needing to restart the Docker container.
 
 Example `config.yaml` snippet:
 
 ```yaml
 mailboxes:
-  - host: localhost
+  - id: main
+    host: greenmail
     port: 3143
     tls: false
-    username: monitor@localhost
+    username: monitor
+    password_env: IMAP_PASSWORD   # variable name in .env
 
 keyword_groups:
   - name: "Monthly Sales Report"
+    mailbox_id: main
     sender_filter: "reports@erp.internal"
     keywords: ["sales report", "monthly revenue"]
     matching_mode: hybrid
     interval_minutes: 60
     alert_cooldown_minutes: 30
+
+alerting:
+  smtp_host: mailpit
+  smtp_port: 1025
+  from_addr: alerts@mailbox-watch
+  to_addrs:
+    - ops@company.com
 ```
 
 ---
@@ -130,7 +140,8 @@ mailbox-watch/
 │   └── api/
 │       ├── status.py    ← GET /api/status, GET /api/health, SSE /api/stream
 │       ├── alerts.py    ← GET /api/alerts
-│       └── config.py    ← GET /api/config, PUT /api/config
+│       ├── auth.py      ← POST /api/login
+│       └── config_api.py ← GET /api/config, PUT /api/config
 ├── frontend/
 │   └── src/
 │       ├── components/

@@ -66,6 +66,17 @@ class IMAPPoller:
         self.client = await loop.run_in_executor(None, blocking_connect)
         logger.info(f"Connected to {self.mailbox_cfg.id}")
 
+    def _sender_filters(self):
+        """Senders the server can filter on, or None if every unread email must be fetched"""
+        filters = {
+            g.sender_filter for g in self.app_config.keyword_groups
+            if g.mailbox_id == self.mailbox_cfg.id
+        }
+        # A group without a filter needs all mail; non-ASCII searches aren't supported by all servers
+        if not filters or any(not f or not f.isascii() for f in filters):
+            return None
+        return sorted(filters)
+
     async def _poll_once(self):
         """Fetch new msgs since last UID → pass each to matcher"""
         loop = asyncio.get_event_loop()
@@ -74,11 +85,18 @@ class IMAPPoller:
         
         last_uid = int(stored_uid) if stored_uid else 0
 
+        filters = self._sender_filters()
+
         def blocking_search():
             # For testing with greenmail, we'll just grab ALL UNSEEN messages
             # rather than strict UID watermarking which can cause tests to fail 
             # if Greenmail restarts but our SQLite DB maintains a high UID.
-            return self.client.search(["UNSEEN"])
+            if filters is None:
+                return self.client.search(["UNSEEN"])
+            uids = set()
+            for sender in filters:
+                uids.update(self.client.search(["UNSEEN", "FROM", sender]))
+            return sorted(uids)
                 
         def blocking_fetch(uids):
             if not uids:

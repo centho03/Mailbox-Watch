@@ -25,7 +25,10 @@ export default function ConfigEditor() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ password })
             });
-            if (!res.ok) throw new Error("Invalid password");
+            if (!res.ok) {
+                const body = await res.json().catch(() => null);
+                throw new Error(typeof body?.detail === "string" ? body.detail : "Login failed");
+            }
             const data = await res.json();
             sessionStorage.setItem("admin_token", data.token);
             setToken(data.token);
@@ -251,6 +254,37 @@ export default function ConfigEditor() {
                                                 if (diff < 1) diff = 1;
                                                 const newGroups = [...config.keyword_groups];
                                                 newGroups[i].interval_minutes = diff;
+                                                setConfig({ ...config, keyword_groups: newGroups });
+                                            }}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-semibold text-gray-700 mb-1">Matching Mode</label>
+                                        <select
+                                            className="w-full bg-white/60 border-white/50 rounded-lg p-2 border shadow-sm backdrop-blur-sm focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-300 transition-all outline-none"
+                                            value={group.matching_mode}
+                                            onChange={(e) => {
+                                                const newGroups = [...config.keyword_groups];
+                                                newGroups[i].matching_mode = e.target.value;
+                                                setConfig({ ...config, keyword_groups: newGroups });
+                                            }}
+                                        >
+                                            <option value="keyword">Keywords only</option>
+                                            <option value="hybrid">Hybrid (keywords, then AI)</option>
+                                            <option value="semantic">Semantic (AI only)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-semibold text-gray-700 mb-1">Reminder Every (Minutes)</label>
+                                        <input
+                                            type="number"
+                                            min={1}
+                                            placeholder="Empty = alert once"
+                                            className="w-full bg-white/60 border-white/50 rounded-lg p-2 border shadow-sm backdrop-blur-sm focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-300 transition-all outline-none"
+                                            value={group.alert_cooldown_minutes ?? ""}
+                                            onChange={(e) => {
+                                                const newGroups = [...config.keyword_groups];
+                                                newGroups[i].alert_cooldown_minutes = e.target.value === "" ? null : parseInt(e.target.value);
                                                 setConfig({ ...config, keyword_groups: newGroups });
                                             }}
                                         />
