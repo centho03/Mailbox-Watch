@@ -3,11 +3,18 @@ from pydantic import BaseModel
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import os
 import logging
+import secrets
+import time
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 security = HTTPBearer()
+
+SESSION_SECONDS = 8 * 60 * 60
+
+# token -> expiry (monotonic). In memory only, so a restart logs everyone out.
+_sessions: dict[str, float] = {}
 
 class LoginRequest(BaseModel):
     password: str
@@ -17,14 +24,22 @@ def login(req: LoginRequest):
     admin_password = os.getenv("ADMIN_PASSWORD")
     
     if not admin_password:
-        logger.warning("ADMIN_PASSWORD not set in environment. Defaulting to insecure mode for prototype.")
-        admin_password = "admin" # Fallback if not set
-        
-    if req.password == admin_password:
-        return {"token": "dev_admin_token_xyz123"} # Static token for prototype challenge
-    raise HTTPException(status_code=401, detail="Invalid password")
+        logger.error("ADMIN_PASSWORD is not set; admin login is disabled.")
+        raise HTTPException(status_code=503, detail="Admin login is disabled: ADMIN_PASSWORD is not set")
+
+    if not secrets.compare_digest(req.password.encode(), admin_password.encode()):
+        raise HTTPException(status_code=401, detail="Invalid password")
+
+    now = time.monotonic()
+    for token in [t for t, expiry in _sessions.items() if expiry <= now]:
+        _sessions.pop(token, None)
+
+    token = secrets.token_urlsafe(32)
+    _sessions[token] = now + SESSION_SECONDS
+    return {"token": token}
 
 def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
-    if credentials.credentials != "dev_admin_token_xyz123":
-        raise HTTPException(status_code=401, detail="Invalid token")
+    expiry = _sessions.get(credentials.credentials)
+    if expiry is None or expiry <= time.monotonic():
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
     return True

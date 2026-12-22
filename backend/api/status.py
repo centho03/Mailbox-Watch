@@ -4,6 +4,8 @@ import asyncio
 import json
 from datetime import datetime
 
+from backend.api.timefmt import to_utc_iso
+
 router = APIRouter()
 
 @router.get("/api/status")
@@ -33,8 +35,8 @@ async def get_status(request: Request):
         enhanced.append({
             "group_name": name,
             "status": row["status"],
-            "last_seen_at": last_seen,
-            "last_checked_at": row.get("last_checked_at"),
+            "last_seen_at": to_utc_iso(last_seen),
+            "last_checked_at": to_utc_iso(row.get("last_checked_at")),
             "interval_minutes": group_cfg.interval_minutes,
             "elapsed_minutes": elapsed_mins
         })
@@ -48,7 +50,7 @@ async def get_health(request: Request):
     # Just a simple health response
     return {
         "status": "ok",
-        "startup_time": startup
+        "startup_time": to_utc_iso(startup)
     }
 
 @router.get("/api/stream")
@@ -82,8 +84,8 @@ async def status_stream(request: Request):
                 enhanced.append({
                     "group_name": name,
                     "status": row["status"],
-                    "last_seen_at": last_seen,
-                    "last_checked_at": row.get("last_checked_at"),
+                    "last_seen_at": to_utc_iso(last_seen),
+                    "last_checked_at": to_utc_iso(row.get("last_checked_at")),
                     "interval_minutes": group_cfg.interval_minutes,
                     "elapsed_minutes": elapsed_mins
                 })
