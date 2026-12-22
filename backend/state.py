@@ -7,8 +7,15 @@ class SQLiteStateStore:
         self.db_path = db_path
         os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
 
+    def _connect(self) -> aiosqlite.Connection:
+        # aiosqlite runs each connection in a thread. If a task is cancelled while connecting,
+        # a non-daemon thread would be left behind and stop the process from exiting.
+        connection = aiosqlite.connect(self.db_path)
+        connection.daemon = True
+        return connection
+
     async def init_db(self):
-        async with aiosqlite.connect(self.db_path) as db:
+        async with self._connect() as db:
             await db.execute("PRAGMA journal_mode=WAL")
             await db.execute("PRAGMA synchronous=NORMAL")
 
@@ -42,7 +49,7 @@ class SQLiteStateStore:
             await db.commit()
 
     async def get_keyword_state(self, group_name: str) -> Optional[Dict[str, Any]]:
-        async with aiosqlite.connect(self.db_path) as db:
+        async with self._connect() as db:
             db.row_factory = aiosqlite.Row
             cursor = await db.execute("SELECT * FROM keyword_state WHERE group_name = ?", (group_name,))
             row = await cursor.fetchone()
@@ -56,7 +63,7 @@ class SQLiteStateStore:
         values = list(fields.values())
         
         state = await self.get_keyword_state(group_name)
-        async with aiosqlite.connect(self.db_path) as db:
+        async with self._connect() as db:
             if not state:
                 col_names = ", ".join(["group_name"] + columns)
                 placeholders = ", ".join(["?"] * (len(columns) + 1))
@@ -69,7 +76,7 @@ class SQLiteStateStore:
             await db.commit()
 
     async def append_alert_history(self, group_name: str, status: str, message: str):
-        async with aiosqlite.connect(self.db_path) as db:
+        async with self._connect() as db:
             await db.execute(
                 "INSERT INTO alert_history (group_name, status, message) VALUES (?, ?, ?)",
                 (group_name, status, message)
@@ -77,14 +84,14 @@ class SQLiteStateStore:
             await db.commit()
 
     async def get_all_status(self) -> List[Dict[str, Any]]:
-        async with aiosqlite.connect(self.db_path) as db:
+        async with self._connect() as db:
             db.row_factory = aiosqlite.Row
             cursor = await db.execute("SELECT * FROM keyword_state")
             rows = await cursor.fetchall()
             return [dict(row) for row in rows]
 
     async def get_recent_alerts(self, limit: int = 50) -> List[Dict[str, Any]]:
-        async with aiosqlite.connect(self.db_path) as db:
+        async with self._connect() as db:
             db.row_factory = aiosqlite.Row
             cursor = await db.execute(
                 "SELECT * FROM alert_history ORDER BY id DESC LIMIT ?", (limit,)
@@ -93,7 +100,7 @@ class SQLiteStateStore:
             return [dict(row) for row in rows]
 
     async def set_health(self, key: str, value: str):
-        async with aiosqlite.connect(self.db_path) as db:
+        async with self._connect() as db:
             cursor = await db.execute("SELECT key FROM system_health WHERE key = ?", (key,))
             if await cursor.fetchone():
                 await db.execute(
@@ -105,7 +112,7 @@ class SQLiteStateStore:
             await db.commit()
 
     async def get_health(self, key: str) -> Optional[str]:
-        async with aiosqlite.connect(self.db_path) as db:
+        async with self._connect() as db:
             cursor = await db.execute("SELECT value FROM system_health WHERE key = ?", (key,))
             row = await cursor.fetchone()
             return row[0] if row else None

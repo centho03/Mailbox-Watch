@@ -111,7 +111,8 @@ keyword_groups:
   - name: "Monthly Sales Report"
     mailbox_id: main
     sender_filter: "reports@erp.internal"
-    keywords: ["sales report", "monthly revenue"]
+    keywords: ["sales report", "monthly revenue"]   # exact words or phrases
+    patterns: ['report-\d+']                        # optional regular expressions
     matching_mode: hybrid
     interval_minutes: 60
     alert_cooldown_minutes: 30
@@ -122,6 +123,21 @@ alerting:
   from_addr: alerts@mailbox-watch
   to_addrs:
     - ops@company.com
+  # For a real mail server (the password is read from .env):
+  # smtp_security: starttls        # none | starttls | tls
+  # smtp_username: alerts@company.com
+  # smtp_password_env: SMTP_PASSWORD
+```
+
+Changes saved in the UI are written to `config.yaml` in the project folder, so they survive container rebuilds.
+
+---
+
+## 🧪 Tests
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+pytest
 ```
 
 ---

@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from datetime import datetime, timezone
 from imapclient import IMAPClient
 
 logging.basicConfig(level=logging.INFO)
@@ -26,9 +27,11 @@ class IMAPPoller:
                 await self._connect()
                 await self._poll_once()
                 self._fail_count = 0 # reset backoff on success
+                await self._record_health(ok=True)
                 await self._check_deadlines()
             except Exception as e:
                 logger.error(f"Poll error for mailbox {self.mailbox_cfg.id}: {e}")
+                await self._record_health(ok=False)
                 # Deadlines keep running while the mailbox is unreachable
                 await self._check_deadlines()
                 await self._backoff()
@@ -40,14 +43,24 @@ class IMAPPoller:
                     except Exception:
                         pass
                     self.client = None
-                await asyncio.sleep(self.app_config.polling_interval_seconds)
+            # Outside finally, so a cancelled poller stops at once
+            await asyncio.sleep(self.app_config.polling_interval_seconds)
+
+    async def _record_health(self, ok: bool):
+        mailbox_id = self.mailbox_cfg.id
+        try:
+            await self.state_store.set_health(f"mailbox_status_{mailbox_id}", "ok" if ok else "error")
+            if ok:
+                await self.state_store.set_health(f"last_success_{mailbox_id}", datetime.utcnow().isoformat())
+        except Exception as e:
+            logger.error(f"Could not record health for mailbox {mailbox_id}: {e}")
 
     async def _check_deadlines(self):
         """Check arrival windows; a failure here must not count as a poll failure"""
         if not self.alerter:
             return
         try:
-            await self.alerter.check_intervals_and_alert()
+            await self.alerter.check_intervals_and_alert(self.mailbox_cfg.id)
         except Exception as e:
             logger.error(f"Deadline check failed for mailbox {self.mailbox_cfg.id}: {e}")
 
@@ -58,6 +71,7 @@ class IMAPPoller:
         
         def blocking_connect():
             client = IMAPClient(host, port=self.mailbox_cfg.port, ssl=self.mailbox_cfg.tls, timeout=IMAP_TIMEOUT_SECONDS)
+            client.normalise_times = False  # keep the server's timezone on arrival times
             client.login(self.mailbox_cfg.username, self.mailbox_cfg.password)
             client.select_folder("INBOX")
             return client
@@ -101,7 +115,7 @@ class IMAPPoller:
         def blocking_fetch(uids):
             if not uids:
                 return {}
-            return self.client.fetch(uids, ["RFC822"])
+            return self.client.fetch(uids, ["RFC822", "INTERNALDATE"])
 
         uids = await loop.run_in_executor(None, blocking_search)
         
@@ -113,7 +127,9 @@ class IMAPPoller:
                 raw_bytes = msg_data[b"RFC822"]
                 # Pass data to matcher
                 if self.matcher:
-                    await self.matcher.match_and_process(self.mailbox_cfg.id, raw_bytes)
+                    await self.matcher.match_and_process(
+                        self.mailbox_cfg.id, raw_bytes, self._arrival_time(msg_data)
+                    )
                 else:
                     logger.info(f"Mailbox {self.mailbox_cfg.id}: Received message UID {uid} (No matcher configured)")
                     
@@ -123,6 +139,14 @@ class IMAPPoller:
                     await self.state_store.set_health(health_key, str(last_uid))
         else:
             logger.debug(f"Mailbox {self.mailbox_cfg.id}: No new messages.")
+
+    @staticmethod
+    def _arrival_time(msg_data):
+        """When the server received the email, as naive UTC like the rest of the database"""
+        received = msg_data.get(b"INTERNALDATE")
+        if received is None or received.tzinfo is None:
+            return None
+        return received.astimezone(timezone.utc).replace(tzinfo=None)
 
     async def _backoff(self):
         wait = min(2 ** self._fail_count, 300)  # max 5 minutes

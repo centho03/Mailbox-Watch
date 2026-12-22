@@ -1,5 +1,8 @@
+import asyncio
 import logging
+import os
 import smtplib
+import ssl
 from datetime import datetime, timedelta
 from typing import Optional
 from email.mime.multipart import MIMEMultipart
@@ -8,32 +11,32 @@ from backend.state import SQLiteStateStore
 
 logger = logging.getLogger(__name__)
 
+SMTP_TIMEOUT_SECONDS = 30
+
 class Alerter:
     def __init__(self, app_config, state_store: SQLiteStateStore):
         self.app_config = app_config
         self.state_store = state_store
 
-    async def check_intervals_and_alert(self):
-        """Called by poller loop periodically to check all keyword groups"""
+    async def check_intervals_and_alert(self, mailbox_id: Optional[str] = None):
+        """Called by each poller for its own mailbox, so two pollers never alert for the same group"""
         for group in self.app_config.keyword_groups:
+            if mailbox_id is not None and group.mailbox_id != mailbox_id:
+                continue
             state = await self.state_store.get_keyword_state(group.name)
             
             # If no state yet, we initialize it
             if not state:
-                # Treat 'never seen' as having been seen at startup so it triggers an alert after 1 window
-                startup_time_str = await self.state_store.get_health("startup_time")
-                if not startup_time_str:
-                    now = datetime.utcnow()
+                # Treat 'never seen' as seen when monitoring of the group began, so it alerts after 1 window
+                now = datetime.utcnow()
+                if not await self.state_store.get_health("startup_time"):
                     await self.state_store.set_health("startup_time", now.isoformat())
-                    startup_time = now
-                else:
-                    startup_time = datetime.fromisoformat(startup_time_str)
 
                 # Initialize DB row implicitly by writing OK status
                 await self.state_store.upsert_keyword_state(
                     group.name,
                     mailbox_id=group.mailbox_id,
-                    last_seen_at=startup_time,
+                    last_seen_at=now,
                     last_checked_at=datetime.utcnow()
                 )
                 state = await self.state_store.get_keyword_state(group.name)
@@ -77,7 +80,8 @@ class Alerter:
                 if self.should_send_alert(last_alert_sent_at, last_seen_at, group.alert_cooldown_minutes):
                     elapsed_str = self._format_elapsed(last_seen_at)
                     try:
-                        self.send_alert_email(self.app_config, group.name, elapsed_str)
+                        # In a thread, so a slow mail server does not block the app
+                        await asyncio.to_thread(self.send_alert_email, self.app_config, group.name, elapsed_str)
                         logger.info(f"Sent ALERT email for group '{group.name}'")
                         
                         # Update state
@@ -143,7 +147,19 @@ class Alerter:
         """
         msg.attach(MIMEText(html, "html"))
 
-        host = cfg.alerting.smtp_host
+        alerting = cfg.alerting
+        if alerting.smtp_security == "tls":
+            connection = smtplib.SMTP_SSL(alerting.smtp_host, alerting.smtp_port, timeout=SMTP_TIMEOUT_SECONDS,
+                                          context=ssl.create_default_context())
+        else:
+            connection = smtplib.SMTP(alerting.smtp_host, alerting.smtp_port, timeout=SMTP_TIMEOUT_SECONDS)
 
-        with smtplib.SMTP(host, cfg.alerting.smtp_port) as server:
+        with connection as server:
+            if alerting.smtp_security == "starttls":
+                server.starttls(context=ssl.create_default_context())
+            if alerting.smtp_username:
+                password = os.getenv(alerting.smtp_password_env)
+                if not password:
+                    raise RuntimeError(f"{alerting.smtp_password_env} is not set in the environment")
+                server.login(alerting.smtp_username, password)
             server.sendmail(cfg.alerting.from_addr, cfg.alerting.to_addrs, msg.as_string())

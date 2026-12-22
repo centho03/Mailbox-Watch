@@ -17,6 +17,7 @@ from backend.api import status, alerts, config_api, auth
 logger = logging.getLogger(__name__)
 
 poller_tasks = []
+reload_lock = asyncio.Lock()
 state_store = SQLiteStateStore()
 
 async def start_pollers(app: FastAPI):
@@ -40,27 +41,29 @@ async def start_pollers(app: FastAPI):
 
 async def reload_pollers(app: FastAPI):
     global poller_tasks
-    logger.info("Reloading poller tasks due to config change...")
-    
-    # Load first: if the file is unusable, keep the current pollers running
-    try:
-        new_config = load_config()
-    except Exception as e:
-        logger.error(f"Config reload failed, keeping current config: {e}")
-        return
+    # One reload at a time: overlapping ones would leave duplicate pollers running
+    async with reload_lock:
+        logger.info("Reloading poller tasks due to config change...")
 
-    # Cancel existing tasks
-    for task in poller_tasks:
-        task.cancel()
-    
-    # Wait for them to truly cancel
-    await asyncio.gather(*poller_tasks, return_exceptions=True)
-    poller_tasks.clear()
-    
-    app.state.config = new_config
-    
-    # Start fresh pollers
-    await start_pollers(app)
+        # Load first: if the file is unusable, keep the current pollers running
+        try:
+            new_config = load_config()
+        except Exception as e:
+            logger.error(f"Config reload failed, keeping current config: {e}")
+            return
+
+        # Cancel existing tasks
+        for task in poller_tasks:
+            task.cancel()
+
+        # Wait for them to truly cancel
+        await asyncio.gather(*poller_tasks, return_exceptions=True)
+        poller_tasks.clear()
+
+        app.state.config = new_config
+
+        # Start fresh pollers
+        await start_pollers(app)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

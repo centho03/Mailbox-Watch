@@ -46,11 +46,19 @@ async def get_status(request: Request):
 async def get_health(request: Request):
     store = request.app.state.store
     startup = await store.get_health("startup_time")
-    
-    # Just a simple health response
+
+    mailboxes = []
+    for mailbox in request.app.state.config.mailboxes:
+        mailboxes.append({
+            "id": mailbox.id,
+            "status": await store.get_health(f"mailbox_status_{mailbox.id}") or "pending",
+            "last_success_at": to_utc_iso(await store.get_health(f"last_success_{mailbox.id}")),
+        })
+
     return {
-        "status": "ok",
-        "startup_time": to_utc_iso(startup)
+        "status": "degraded" if any(m["status"] == "error" for m in mailboxes) else "ok",
+        "startup_time": to_utc_iso(startup),
+        "mailboxes": mailboxes
     }
 
 @router.get("/api/stream")

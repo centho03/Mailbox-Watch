@@ -27,7 +27,7 @@ async def update_config(request: Request):
     except ValidationError as e:
         # Report only location and message: the full error echoes submitted values
         problems = "; ".join(
-            f"{'.'.join(str(part) for part in err['loc'])}: {err['msg']}" for err in e.errors()
+            ": ".join(filter(None, [".".join(str(part) for part in err["loc"]), err["msg"]])) for err in e.errors()
         )
         raise HTTPException(status_code=422, detail=problems)
 

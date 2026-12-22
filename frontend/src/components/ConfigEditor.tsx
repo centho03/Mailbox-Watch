@@ -291,6 +291,21 @@ export default function ConfigEditor() {
                                     </div>
                                 </div>
 
+                                <div className="mb-5">
+                                    <label className="block text-sm font-semibold text-gray-700 mb-1">Match Patterns (Regular Expressions, One Per Line)</label>
+                                    <textarea
+                                        rows={2}
+                                        placeholder="report-\d+"
+                                        className="w-full bg-white/60 border-white/50 rounded-lg p-2 border shadow-sm backdrop-blur-sm focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-300 transition-all outline-none"
+                                        value={(group.patterns ?? []).join("\n")}
+                                        onChange={(e) => {
+                                            const newGroups = [...config.keyword_groups];
+                                            newGroups[i].patterns = e.target.value.split("\n");
+                                            setConfig({ ...config, keyword_groups: newGroups });
+                                        }}
+                                    />
+                                </div>
+
                                 <div>
                                     <label className="block text-sm font-semibold text-gray-700 mb-2">Match Keywords (Tier 2)</label>
                                     <div className="flex flex-wrap gap-2 mb-3">
@@ -362,6 +377,39 @@ export default function ConfigEditor() {
                                     className="w-full bg-white/60 border-white/50 rounded-lg p-2 border shadow-sm backdrop-blur-sm focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-300 transition-all outline-none"
                                     value={config.alerting.smtp_port}
                                     onChange={(e) => setConfig({ ...config, alerting: { ...config.alerting, smtp_port: parseInt(e.target.value) } })}
+                                />
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-3 gap-5 mb-5">
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-1">Encryption</label>
+                                <select
+                                    className="w-full bg-white/60 border-white/50 rounded-lg p-2 border shadow-sm backdrop-blur-sm focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-300 transition-all outline-none"
+                                    value={config.alerting.smtp_security}
+                                    onChange={(e) => setConfig({ ...config, alerting: { ...config.alerting, smtp_security: e.target.value } })}
+                                >
+                                    <option value="none">None (testing only)</option>
+                                    <option value="starttls">STARTTLS</option>
+                                    <option value="tls">TLS</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-1">SMTP Username (Optional)</label>
+                                <input
+                                    type="text"
+                                    className="w-full bg-white/60 border-white/50 rounded-lg p-2 border shadow-sm backdrop-blur-sm focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-300 transition-all outline-none"
+                                    value={config.alerting.smtp_username || ""}
+                                    onChange={(e) => setConfig({ ...config, alerting: { ...config.alerting, smtp_username: e.target.value } })}
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-1">Password Variable (from .env)</label>
+                                <input
+                                    type="text"
+                                    placeholder="SMTP_PASSWORD"
+                                    className="w-full bg-white/60 border-white/50 rounded-lg p-2 border shadow-sm backdrop-blur-sm focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-300 transition-all outline-none"
+                                    value={config.alerting.smtp_password_env || ""}
+                                    onChange={(e) => setConfig({ ...config, alerting: { ...config.alerting, smtp_password_env: e.target.value } })}
                                 />
                             </div>
                         </div>

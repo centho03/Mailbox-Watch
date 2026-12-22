@@ -144,5 +144,6 @@ Configurations live in `config.yaml` for initial bootstrapping, but can be secur
 2. **Keyword Groups**: Defines the SLA monitors.
    - `name`: Human-readable identifier (e.g., "Monthly Sales Report").
    - `interval_minutes`: Time limit before it goes into ALERTING mode.
+   - `keywords` / `patterns`: Exact phrases, and optional regular expressions, to look for.
    - `alert_cooldown_minutes`: Wait time after an alert before sending another reminder.
 3. **Alerting Settings**: Outbound SMTP gateways and recipient mailing lists.

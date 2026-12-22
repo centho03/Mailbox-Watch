@@ -3,7 +3,7 @@ import re
 import logging
 from dataclasses import dataclass
 from email.header import decode_header
-from typing import List, Optional
+from typing import List, Optional, Sequence
 from datetime import datetime
 from openai import AsyncOpenAI
 
@@ -50,11 +50,11 @@ def tier1_sender_match(sender: str, sender_filter: Optional[str]) -> bool:
         return True
     return sender_filter.lower() in sender.lower()
 
-def tier2_regex_match(text: str, keywords: List[str]) -> bool:
-    if not keywords:
+def tier2_regex_match(text: str, keywords: List[str], patterns: Sequence[str] = ()) -> bool:
+    if not keywords and not patterns:
         return True
-    combined = "|".join(re.escape(kw) for kw in keywords)
-    return bool(re.search(combined, text, re.IGNORECASE))
+    expressions = [re.escape(kw) for kw in keywords] + list(patterns)
+    return any(re.search(expression, text, re.IGNORECASE) for expression in expressions)
 
 async def tier3_llm_match(subject: str, body: str, group_name: str) -> bool:
     snippet = (subject + " " + body)[:200]
@@ -84,7 +84,8 @@ class Matcher:
                 if group.matching_mode == "semantic":
                     logger.error(f"Group '{group.name}' uses semantic matching but LLM_ENABLED is not true; it will never match.")
 
-    async def match_and_process(self, mailbox_id: str, raw_bytes: bytes):
+    async def match_and_process(self, mailbox_id: str, raw_bytes: bytes, received_at: Optional[datetime] = None):
+        """received_at: when the mail server got the email (naive UTC); defaults to now"""
         try:
             parsed_email = parse_message(raw_bytes)
         except Exception as e:
@@ -101,13 +102,25 @@ class Matcher:
             matched = await self.match(parsed_email, group)
             if matched:
                 logger.info(f"MATCH! Group '{group.name}' matched email from {parsed_email.sender}")
-                # Update state
-                await self.state_store.upsert_keyword_state(
-                    group.name,
-                    mailbox_id=mailbox_id,
-                    last_seen_at=datetime.utcnow(),
-                    last_checked_at=datetime.utcnow()
-                )
+                await self._record_match(group.name, mailbox_id, received_at)
+
+    async def _record_match(self, group_name: str, mailbox_id: str, received_at: Optional[datetime]):
+        now = datetime.utcnow()
+        arrived_at = min(received_at or now, now)  # guard against a mail server clock running ahead
+
+        # Emails can be read out of order, so only ever move last_seen_at forward
+        state = await self.state_store.get_keyword_state(group_name)
+        last_seen = state.get("last_seen_at") if state else None
+        if last_seen and datetime.fromisoformat(last_seen) >= arrived_at:
+            return
+
+        await self.state_store.upsert_keyword_state(
+            group_name,
+            mailbox_id=mailbox_id,
+            last_seen_at=arrived_at,
+            last_checked_at=now,
+            last_alert_sent_at=None,  # the next missed window is a new incident
+        )
 
     async def match(self, email_msg: EmailMessage, group) -> bool:
         # Tier 1
@@ -120,7 +133,7 @@ class Matcher:
 
         # Tier 2
         text_to_search = email_msg.subject + " " + email_msg.body
-        if tier2_regex_match(text_to_search, group.keywords):
+        if tier2_regex_match(text_to_search, group.keywords, group.patterns):
             return True
             
         # Tier 3 (LLM) if Tier 2 failed and mode is hybrid
