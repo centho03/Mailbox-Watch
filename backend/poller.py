@@ -5,6 +5,9 @@ from imapclient import IMAPClient
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# Without a timeout, an unresponsive server would block the loop and its deadline checks
+IMAP_TIMEOUT_SECONDS = 30
+
 class IMAPPoller:
     def __init__(self, mailbox_cfg, app_config, state_store, matcher=None, alerter=None):
         self.mailbox_cfg = mailbox_cfg
@@ -22,11 +25,12 @@ class IMAPPoller:
             try:
                 await self._connect()
                 await self._poll_once()
-                if self.alerter:
-                    await self.alerter.check_intervals_and_alert()
                 self._fail_count = 0 # reset backoff on success
+                await self._check_deadlines()
             except Exception as e:
                 logger.error(f"Poll error for mailbox {self.mailbox_cfg.id}: {e}")
+                # Deadlines keep running while the mailbox is unreachable
+                await self._check_deadlines()
                 await self._backoff()
             finally:
                 if self.client:
@@ -38,13 +42,22 @@ class IMAPPoller:
                     self.client = None
                 await asyncio.sleep(self.app_config.polling_interval_seconds)
 
+    async def _check_deadlines(self):
+        """Check arrival windows; a failure here must not count as a poll failure"""
+        if not self.alerter:
+            return
+        try:
+            await self.alerter.check_intervals_and_alert()
+        except Exception as e:
+            logger.error(f"Deadline check failed for mailbox {self.mailbox_cfg.id}: {e}")
+
     async def _connect(self):
         """Use imapclient.IMAPClient to connect and login"""
         loop = asyncio.get_event_loop()
         host = self.mailbox_cfg.host
         
         def blocking_connect():
-            client = IMAPClient(host, port=self.mailbox_cfg.port, ssl=self.mailbox_cfg.tls)
+            client = IMAPClient(host, port=self.mailbox_cfg.port, ssl=self.mailbox_cfg.tls, timeout=IMAP_TIMEOUT_SECONDS)
             client.login(self.mailbox_cfg.username, self.mailbox_cfg.password)
             client.select_folder("INBOX")
             return client
