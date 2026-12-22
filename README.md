@@ -10,9 +10,11 @@
 
 Built as a team for the Mailbox Watch hackathon challenge by Istekki in February 2026. The original repository is [jukkamaa/Mailbox-Watch](https://github.com/jukkamaa/Mailbox-Watch).
 
-* **Innocent** ([@centho03](https://github.com/centho03)): project plan, architecture and technology choices
-* **Jukka Maaninka** ([@jukkamaa](https://github.com/jukkamaa)): backend, dashboard and Docker setup
+* **Innocent** ([@centho03](https://github.com/centho03)): project plan, architecture and technology choices; designed and built the modern glass-style redesign of the dashboard
+* **Jukka Maaninka** ([@jukkamaa](https://github.com/jukkamaa)): backend, first version of the dashboard, and Docker setup
 * **Sur**: README and workflow diagram
+
+Some of the team's work, including the dashboard redesign, was committed from Jukka's account, so the commit history doesn't show every contribution.
 
 This fork continues the project after the hackathon. It adds:
 
